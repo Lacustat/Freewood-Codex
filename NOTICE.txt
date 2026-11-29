@@ -6,5 +6,6 @@ CodexCompData.lua (Reiter Handbuch / Handbook tab), Berufsrezepte · profession 
   Used under GPL-3.0-or-later together with Freewood-Codex.
 
 Quest data from Freewood-CodexData: pfQuest by Shagu, MIT License (see Freewood-CodexData/LICENSE-pfQuest.txt).
-Quest chain relations (only "is prerequisite of"): checked against QuestieDB (Forever), GPLv3 terms of the Questie team.
+QuestieDB (Forever), used under the GPLv3 terms of the Questie team: quest chain relations ("is prerequisite of")
+and the quest zone (zoneOrSort) to sort quests into dungeons and raids. No texts or other data.
 Attune and ForeverDungeonJournal were used only for comparison; none of their data is included.

@@ -2,7 +2,7 @@
 
 Die vollständige bisherige Beschreibung mit allen Versionseinträgen (vorher README.md). The complete previous description with all version entries (formerly README.md). Kurzfassung · Summary: [README.md](README.md).
 
-**Deutsch & English · German & English.** Autor · Author: Lacustat. Version 0.58.0 · Interface 16001 (World of Warcraft: Forever).
+**Deutsch & English · German & English.** Autor · Author: Lacustat. Version 0.58.1 · Interface 16001 (World of Warcraft: Forever).
 
 ![Codex_Items](https://github.com/Lacustat/Freewood-OctoWoW-Bilder/blob/main/database-item.jpg)
 
@@ -17,6 +17,7 @@ Die vollständige bisherige Beschreibung mit allen Versionseinträgen (vorher RE
 Die Datenbank der Freewood-Familie. Sie lernt beim Spielen Quests, Kreaturen, Objekte, Items und Gebiete und zeigt sie mit Suche, Filtern und Karte. Eigene Beobachtungen gehen den mitgelieferten Startdaten immer vor.
 
 ### Funktionen
+- Ab 0.58.1: Handbuch: Dungeon- und Raid-Quests zusätzlich nach der Zone aus QuestieDB einsortiert (721 statt 151 Quests); im Spiel gelernte Zuordnungen kommen über die Startdaten zu allen.
 - Ab 0.58.0: Neuer Hauptreiter „Handbuch“: Berufe mit allen Rezepten (Material, Skill, Herkunft, wer es kann: eigene Charaktere und Gilde), Dungeons mit ihren Quests und Ketten, Raid-Zugänge und Schlüssel Schritt für Schritt; Charakter-Auswahl für den ganzen Account; Item-Tooltip „Hergestellt mit“; der Codex lernt Dungeon-Quests beim Spielen. /fwhandbuch.
 - Ab 0.57.0: Weltweiter Abgleich: alle 5 Minuten (nicht im Kampf, nicht in Instanzen) ein unsichtbares Hallo per Flüstern an bis zu 3 andere Freewood-Spieler aus dem Netz des Core, der ganze Abgleich mit ihnen läuft per Flüstern. Eigentümer-Liste = Admin-Liste des Core. Benötigt Core 0.69.0.
 - Ab 0.56.0: **Entzaubern** (`CodexDisenchant.lua`): Der Item-Tooltip zeigt, was beim Entzaubern herauskommt, mit Chance und Menge (Einstellungen > Tooltips, Standard an), auf Wunsch mit dem Auktionswert je Material und dem erwarteten Gesamtwert (nur mit Auktionsmodul). Grundwerte aus der CMaNGOS Classic DB (GPL v3) als Regel nach Qualität, Itemlevel und Rüstung/Waffe, damit auch Forever-Aufwertungen stimmen; Korrekturen für Blau ab Itemlevel 71, Blau unter 20, Grün über 65, Episch unter 40. Eigene Entzauberungen werden je Gruppe gezählt; ab 20 Messungen zeigt der Tooltip die gemessenen Werte. `/fwde` listet die Messungen. Neue Datei: **Spiel komplett neu starten**. Im Spiel ungeprüft.
@@ -70,6 +71,7 @@ GPL-3.0, siehe `LICENSE`.
 The database of the Freewood family. It learns quests, creatures, objects, items and zones while you play and shows them with search, filters and a map. Your own observations always win over the bundled starter data.
 
 ### Features
+- Since 0.58.1: Handbook: dungeon and raid quests additionally sorted by the QuestieDB zone (721 instead of 151 quests); assignments learned in game reach everyone through the starter data.
 - Since 0.58.0: New main tab "Handbook": professions with all recipes (materials, skill, source, who knows it: own characters and guild), dungeons with their quests and chains, raid attunements and keys step by step; character choice for the whole account; item tooltip "Crafted with"; the Codex learns dungeon quests while playing. /fwhandbuch.
 - Since 0.57.0: Worldwide exchange: every 5 minutes (not in combat, not in instances) an invisible whisper hello to up to 3 other Freewood players from the Core network; the whole exchange with them runs by whisper. Owner list = admin list of the Core. Requires Core 0.69.0.
 - Since 0.56.0: **Disenchanting** (`CodexDisenchant.lua`): the item tooltip shows what disenchanting yields with chance and amount (Settings > Tooltips, on by default), optionally with the auction value per material and the expected total (Auction module only). Base values from the CMaNGOS Classic DB (GPL v3) as a rule by quality, item level and armour/weapon, so Forever upgrades are right too; corrections for blue from item level 71, blue below 20, green above 65, epic below 40. Your own disenchants are counted per group; from 20 measurements the tooltip shows the measured values. `/fwde` lists the measurements. New file: **restart the game completely**. Not verified in game.

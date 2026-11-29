@@ -7,8 +7,10 @@
 --   * Berufe: AtlasLoot Classic (Forever), GPL-2.0-or-later, Profession.lua/Recipe.lua (vorher mit atlasloot_extract.py gelesen).
 --   * Quest-Zuordnung zu Instanzen: NUR eigene Daten. Freewood-ForeverData (Ziele und Quest-Items -> Kreaturen, die in einer Instanz
 --     gesehen wurden, Feld iz) und Freewood-CodexData (pfQuest, MIT: Ziele -> Kreaturen/Objekte/Items mit Fundorten in Dungeon-Gebieten).
---   * Ketten: pfQuest und ForeverData (Vorquests); aus QuestieDB (Forever) nur der Zusammenhang "ist Vorquest von" (Felder
---     preQuestSingle/preQuestGroup), keine Texte, keine sonstigen Daten.
+--   * Gelernte Zuordnung (ForeverData extra.qinst, aus dem Handbuch der Spieler) hat Vorrang vor allem anderen.
+--   * Ketten: pfQuest und ForeverData (Vorquests); aus QuestieDB (Forever) der Zusammenhang "ist Vorquest von"
+--     (preQuestSingle/preQuestGroup) und seit 29.11.2026 (Entscheidung Lacustat) die Zone (zoneOrSort) fuer Quests,
+--     die mit eigenen Daten keine Instanz bekommen. Keine Texte, keine sonstigen Daten.
 -- Attune und ForeverDungeonJournal werden hier NICHT gelesen (nur im getrennten Abgleich-Bericht, compare_refs.lua).
 
 local CD, FD, ALF, QCF, OUT, REP = arg[1], arg[2], arg[3], arg[4], arg[5], arg[6]
@@ -211,8 +213,26 @@ local function Decide(qid, votes, n, src)
     return false
 end
 
+-- 0) gelernt im Spiel (ForeverData extra.qinst); unbekannte Instanz-IDs ueber gelernte Namen (extra.inames)
+local fqi = F.extra and F.extra.qinst or {}
+local fin = F.extra and F.extra.inames or {}
+for id, name in pairs(fin) do
+    if not byInst[id] then
+        local n = tostring(name):lower()
+        for _, e in ipairs(INST) do
+            if e[2]:lower() == n or e[3]:lower() == n then byInst[id] = e[1]; table.insert(e[7], id) end
+        end
+    end
+end
+for qid, insts in pairs(fqi) do
+    local best, bn = nil, 0
+    for inst, cnt in pairs(insts) do if byInst[inst] and cnt > bn then best, bn = inst, cnt end end
+    if best then assign[qid] = byInst[best]; why[qid] = "im Spiel gelernt" end
+end
+
 -- 1) eigene Daten (ForeverData)
 for qid, q in pairs(fq) do
+    if assign[qid] then goto continue end
     local votes, n = {}, 0
     for _, o in ipairs(q.obj or {}) do
         for npc in pairs(o.ids or {}) do n = n + 1; Vote(votes, UnitInst(tonumber(npc))) end
@@ -226,6 +246,7 @@ for qid, q in pairs(fq) do
     end
     if q.give and tonumber(q.give.m) and q.give.m < 0 and byInst[-q.give.m] then n = n + 1; Vote(votes, { [byInst[-q.give.m]] = true }) end
     if n > 0 then Decide(qid, votes, n, "eigene Ziele") end
+    ::continue::
 end
 -- 2) pfQuest (nur Quests, die noch keine Zuordnung haben)
 for qid, s in pairs(S.q) do
@@ -273,6 +294,36 @@ for qid in pairs(fq) do
     end
 end
 
+-- 4) QuestieDB-Zone (zoneOrSort) fuer die uebrigen Quests. Gebiets-IDs: unsere Liste (pfQuest-Gebiete), die Forever-Gebiete
+--    und Gebiete, die sich aus eigenen Zuordnungen ergeben (mindestens 2 eigene Quests in derselben Zone, alle in derselben Instanz).
+local zoneKey = {}
+for a, k in pairs(byArea) do zoneKey[a] = k end
+for a, k in pairs({ [16544] = "DAL", [16611] = "ROL", [16732] = "EXW", [16919] = "HOT" }) do zoneKey[a] = zoneKey[a] or k end
+do
+    local seen = {}
+    for qid, key in pairs(assign) do
+        local z = QC[qid] and QC[qid].z
+        if z and z > 0 and not zoneKey[z] then
+            seen[z] = seen[z] or {}
+            seen[z][key] = (seen[z][key] or 0) + 1
+        end
+    end
+    for z, keys in pairs(seen) do
+        local only, cnt, nkeys = nil, 0, 0
+        for k, c in pairs(keys) do nkeys = nkeys + 1; only, cnt = k, c end
+        -- Forever-Gebiete (ID > 16000) sind eng umrissen: dort reicht eine eigene Quest
+        if nkeys == 1 and (cnt >= 2 or (z > 16000 and cnt >= 1)) then zoneKey[z] = only end
+    end
+end
+local questieAssigned = 0
+for qid, e in pairs(QC) do
+    if not assign[qid] and e.z and zoneKey[e.z] then
+        assign[qid] = zoneKey[e.z]
+        why[qid] = "QuestieDB-Zone"
+        questieAssigned = questieAssigned + 1
+    end
+end
+
 ------------------------------------------------------------------------
 -- Ketten (Vorquests): pfQuest, ForeverData, Zusammenhang aus QuestieDB
 ------------------------------------------------------------------------
@@ -312,7 +363,7 @@ local o = {}
 local function W(s) o[#o + 1] = s end
 W("-- Freewood-Codex: Startdaten fuer den Reiter \"Handbuch\" (automatisch erzeugt mit tools/build_comp.lua, nicht von Hand aendern)")
 W("-- Berufe: AtlasLoot Classic (Forever), GPL-2.0-or-later, https://github.com/Hoizame/AtlasLootClassic (Rezepte, Material, Skill).")
-W("-- Instanz-Quests: eigene Daten (Freewood-ForeverData) und pfQuest (MIT). Ketten zusaetzlich: Zusammenhang aus QuestieDB (Forever).")
+W("-- Instanz-Quests: im Spiel gelernt, eigene Daten (Freewood-ForeverData), pfQuest (MIT) und die Zone aus QuestieDB (Forever, GPLv3-Bedingungen des Questie-Teams); Ketten zusaetzlich: Vorquest-Zusammenhang aus QuestieDB.")
 W("local ADDON, NS = ...")
 W("NS.CompData = {")
 W(string.format("rev = %d,", os.time()))
@@ -394,7 +445,7 @@ f:close()
 
 -- Bericht
 local r = {}
-r[#r + 1] = string.format("Zugeordnete Quests: %d (Ketten-Eintraege: %d, Zusammenhaenge aus QuestieDB: %d)", count, #chains, questieLinks)
+r[#r + 1] = string.format("Zugeordnete Quests: %d (Ketten-Eintraege: %d, Zusammenhaenge aus QuestieDB: %d, ueber QuestieDB-Zone: %d)", count, #chains, questieLinks, questieAssigned)
 local src = {}
 for _, w in pairs(why) do src[w] = (src[w] or 0) + 1 end
 for w, n in pairs(src) do r[#r + 1] = "  " .. w .. ": " .. n end
