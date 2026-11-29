@@ -40,7 +40,7 @@ function Codex:ItemName(id) return "Item " .. id end
 Codex.IconOf = function() return nil end
 Codex.QualityOf = function() return 2 end
 local NS = { Codex = Codex }
-for _, f in ipairs({ "CodexCompData.lua", "CodexCompSteps.lua", "CodexComp.lua", "CodexCompUI.lua" }) do assert(loadfile(f))("Freewood-Codex", NS) end
+for _, f in ipairs({ "CodexCompData.lua", "CodexCompSteps.lua", "CodexComp.lua", "CodexCompPlan.lua", "CodexCompUI.lua" }) do assert(loadfile(f))("Freewood-Codex", NS) end
 local def = tabs.handbook
 eq(def ~= nil and def.order, 61, "Reiter angemeldet")
 local f = def.build(Proxy())
@@ -49,6 +49,12 @@ for _, page in ipairs({ "profs", "dungeons", "raids" }) do
     local ok, err = pcall(f.Refresh)
     eq(ok, true, "Seite " .. page .. " " .. tostring(err))
 end
+-- Levelplan
+f.page = "profs"
+f.planMode = true
+local okPlan, errPlan = pcall(f.Refresh)
+eq(okPlan, true, "Levelplan " .. tostring(errPlan))
+f.planMode = false
 -- Charakterauswahl liefert mindestens den eigenen
 local opts = dds[1].getOptions()
 eq(opts[1].value, "", "eigener Charakter zuerst")

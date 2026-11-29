@@ -187,6 +187,54 @@ local function Build(content)
         function(v) f.filter.hideDone = v and true or false; f.Refresh() end)
     f.hideDone:SetPoint("LEFT", f.searchHint, "RIGHT", 14, 0)
 
+    -- Levelplan (seit 0.59.0): Umschalter und Einstellungen
+    local Plan = Comp.Plan
+    f.planMode = false
+    f.planBtn = UI.CreateButton(f, L().COMP_PLAN_BTN, 130, 22, function() f.planMode = not f.planMode; f.Refresh() end)
+    f.planBtn:SetPoint("TOPRIGHT", f.charDD, "BOTTOMRIGHT", 0, -6)
+    f.planBar = CreateFrame("Frame", nil, f)
+    f.planBar:SetPoint("TOPLEFT", f.sub, "BOTTOMLEFT", 0, -6)
+    f.planBar:SetPoint("RIGHT", f, "RIGHT", -10, 0)
+    f.planBar:SetHeight(56)
+    local TARGETS = { 75, 150, 225, 300 }
+    f.planTarget = UI.CreateDropdown(f.planBar, 150, 22, {
+        prefix = L().COMP_PLAN_TARGET,
+        getOptions = function()
+            local out = {}
+            for _, t in ipairs(TARGETS) do out[#out + 1] = { value = t, text = tostring(t) } end
+            return out
+        end,
+        textOf = function(v) return tostring(v or 300) end,
+        onChange = function(v) Plan.Settings().target = tonumber(v) or 300; f.Refresh() end,
+    })
+    f.planTarget:SetPoint("TOPLEFT", f.planBar, "TOPLEFT", 0, 0)
+    f.planSell = UI.CreateDropdown(f.planBar, 230, 22, {
+        prefix = L().COMP_PLAN_SELL,
+        getOptions = function()
+            local out = {}
+            for _, m in ipairs({ "none", "vendor", "ah", "de", "best" }) do out[#out + 1] = { value = m, text = L()["COMP_SELL_" .. string.upper(m)] } end
+            return out
+        end,
+        textOf = function(v) return L()["COMP_SELL_" .. string.upper(v or "none")] end,
+        onChange = function(v) Plan.Settings().sell = v or "none"; f.Refresh() end,
+    })
+    f.planSell:SetPoint("LEFT", f.planTarget, "RIGHT", 10, 0)
+    f.planShop = UI.CreateButton(f.planBar, L().COMP_PLAN_SHOP, 170, 22, function()
+        if not f.lastPlan then return end
+        local okShop, added, name = Plan.ToShoppingList(f.lastPlan)
+        if okShop then FW:Print(string.format(L().COMP_PLAN_SHOP_DONE, added, name)) else FW:Print(L().COMP_PLAN_SHOP_NONE) end
+    end)
+    f.planShop:SetPoint("LEFT", f.planSell, "RIGHT", 10, 0)
+    local function Check(key, label, anchor, x)
+        local cb = UI.CreateCheckbox(f.planBar, label, function() return Plan.Settings()[key] end,
+            function(v) Plan.Settings()[key] = v and true or false; f.Refresh() end)
+        cb:SetPoint("TOPLEFT", f.planBar, "TOPLEFT", x, -30)
+        return cb
+    end
+    f.planOwn = Check("own", L().COMP_PLAN_OWN, nil, 0)
+    f.planAlts = Check("alts", L().COMP_PLAN_ALTS, nil, 190)
+    f.planBuy = Check("buyRecipes", L().COMP_PLAN_BUY, nil, 400)
+
     f.rightBox = CreateFrame("Frame", nil, f)
     f.rightBox:SetPoint("TOPLEFT", f.leftBox, "TOPRIGHT", 14, -64)
     f.rightBox:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
@@ -445,15 +493,111 @@ local function Build(content)
     end
 
     --------------------------------------------------------------------
+    -- Levelplan
+    --------------------------------------------------------------------
+    local function Money(c)
+        c = math.floor((tonumber(c) or 0) + 0.5)
+        local T = FW.Tooltips
+        if T and T.Money then return T.Money(c) end
+        local g, sv, cu = math.floor(c / 10000), math.floor(c / 100) % 100, c % 100
+        if g > 0 then return string.format("%dg %ds", g, sv) end
+        if sv > 0 then return string.format("%ds %dc", sv, cu) end
+        return cu .. "c"
+    end
+    local SRC = { ah = "", ahold = " (alt)", vendor = " (H)", craft = " (selbst)", est = " ~" }
+
+    local function FillPlan(p)
+        local char = f.Char()
+        local st = Plan.Settings()
+        f.planTarget:SetValue(st.target or 300)
+        f.planSell:SetValue(st.sell or "none")
+        local res = Plan.Compute(p.id, char, st.target, st)
+        f.lastPlan = res
+        f.head:SetText(string.format(L().COMP_PLAN_HEAD, Comp.ProfLabel(p), res.from, res.to))
+        f.sub:SetText(string.format(L().COMP_PLAN_TOTAL, Money(res.total or 0)) .. (res.est and ("  " .. L().COMP_PLAN_EST) or ""))
+        f.right:Begin()
+        if res.from >= (st.target or 300) then
+            f.right:End()
+            f.empty:SetText(L().COMP_PLAN_DONE)
+            return
+        end
+        -- Kostenaufstellung
+        local function Line(text, right, color)
+            f.right:Add(function(r) r.text:SetText((color or "") .. text .. (color and "|r" or "")); r.right:SetText(right or "") end)
+        end
+        Line(L().COMP_PLAN_MATS, Money(res.costMats or 0))
+        if (res.costLearn or 0) > 0 then Line(L().COMP_PLAN_LEARN, Money(res.costLearn)) end
+        for _, part in ipairs(res.parts or {}) do
+            Line(string.format(L().COMP_PLAN_RANK, part.cap, part.lvl), Money(part.cost), part.ok and nil or "|cffff6060")
+        end
+        if st.sell ~= "none" and (res.sale or 0) > 0 then Line(L().COMP_PLAN_SALE, "-" .. Money(res.sale)) end
+        for _, w in ipairs(res.warnings or {}) do
+            if w[1] == "stuck" then Line(string.format(L().COMP_PLAN_STUCK, w[2]), "", "|cffff6060")
+            elseif w[1] == "level" then Line(string.format(L().COMP_PLAN_LEVEL, w[2], w[3]), "", "|cffff6060")
+            elseif w[1] == "trainerUnknown" then Line(string.format(L().COMP_PLAN_TRAINER, Comp.RecipeName(w[2])), "", "|cff9d9d9d") end
+        end
+        -- Schritte
+        f.right:Add(function(r) r.text:SetText("") end)
+        f.right:Add(function(r) r.text:SetText("|cffe0b84d" .. L().COMP_PLAN_STEPS .. "|r") end)
+        for _, s in ipairs(res.steps) do
+            f.right:Add(function(r)
+                local rec = s.recipe
+                local name = Comp.RecipeName(rec)
+                r.icon:SetTexture(rec.item and Codex.IconOf and Codex.IconOf(rec.item) or "Interface\\Icons\\INV_Misc_QuestionMark")
+                r.text:SetText(string.format("%d-%d:  %dx %s", s.from, s.to, s.n, name))
+                r.right:SetText(Money(s.n * (s.c.per or 0)))
+                local tip = { name }
+                local mats = MatsText(rec)
+                if mats ~= "" then tip[#tip + 1] = L().COMP_TIP_MATS .. " " .. mats end
+                if s.learn and s.learn > 0 then
+                    tip[#tip + 1] = string.format(L().COMP_PLAN_TIP_LEARN, Money(s.learn), L()["COMP_HOW_" .. string.upper((s.how or ""):gsub("%?", "x"))] or "")
+                elseif s.how == "known" then
+                    tip[#tip + 1] = L().COMP_PLAN_TIP_KNOWN
+                end
+                local o, y, g = Plan.Colors(rec)
+                if o then tip[#tip + 1] = string.format(L().COMP_PLAN_TIP_COLORS, o, y, math.floor((y + g) / 2), g) end
+                r.tip = tip
+                r.onClick = function() if rec.item and Codex.ShowEntry then Codex.ShowEntry("items", rec.item) end end
+            end)
+        end
+        -- Einkaufsliste
+        f.right:Add(function(r) r.text:SetText("") end)
+        f.right:Add(function(r) r.text:SetText("|cffe0b84d" .. L().COMP_PLAN_LIST .. "|r") end)
+        for _, m in ipairs(res.mats) do
+            f.right:Add(function(r)
+                r.icon:SetTexture(Codex.IconOf and Codex.IconOf(m.id) or "Interface\\Icons\\INV_Misc_QuestionMark")
+                local name = Codex:ItemName(m.id) or ("#" .. m.id)
+                r.text:SetText(string.format("%dx %s%s", m.need, name, m.have > 0 and string.format("  |cff40c040(%s %d)|r", L().COMP_PLAN_HAVE, m.have) or ""))
+                r.right:SetText(m.buy > 0 and (string.format("%s %d · ", L().COMP_PLAN_BUY_N, m.buy) .. Money((m.price or 0) * m.buy) .. (SRC[m.src or ""] or "")) or ("|cff40c040" .. L().COMP_PLAN_ENOUGH .. "|r"))
+                r.tipLink = "item:" .. m.id
+                r.tip = { name }
+                r.onClick = function() if Codex.ShowEntry then Codex.ShowEntry("items", m.id) end end
+            end)
+        end
+        f.right:End()
+        f.empty:SetText(#res.steps == 0 and L().COMP_PLAN_NONE or "")
+    end
+
+    --------------------------------------------------------------------
     function f.Refresh()
         if not f:IsVisible() then return end
         for id, b in pairs(f.tabs) do if b.SetActive then b:SetActive(id == f.page) end end
         f.charDD:Refresh()
-        Vis(f.profFilter, f.page == "profs")
+        local plan = f.page == "profs" and f.planMode
+        Vis(f.profFilter, f.page == "profs" and not plan)
         Vis(f.hideDone, f.page == "dungeons")
-        Vis(f.searchBox, f.page ~= "raids"); Vis(f.searchHint, f.page ~= "raids")
+        Vis(f.searchBox, f.page ~= "raids" and not plan); Vis(f.searchHint, f.page ~= "raids" and not plan)
+        Vis(f.planBtn, f.page == "profs")
+        Vis(f.planBar, plan)
+        if f.planBtn.SetLabel then f.planBtn:SetLabel(plan and L().COMP_PLAN_BACK or L().COMP_PLAN_BTN) end
+        f.rightBox:ClearAllPoints()
+        f.rightBox:SetPoint("TOPLEFT", f.leftBox, "TOPRIGHT", 14, plan and -122 or -64)
+        f.rightBox:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
         if not f.Char() and f.charKey == nil then Comp.Save() end
-        if f.page == "profs" then FillProfs()
+        if plan then
+            FillProfs()
+            FillPlan(Comp.Prof(f.sel.prof) or Comp.PROFS[1])
+        elseif f.page == "profs" then FillProfs()
         elseif f.page == "raids" then FillRaids()
         else FillDungeons() end
     end

@@ -3,7 +3,7 @@
 -- Instanz-Quests: im Spiel gelernt, eigene Daten (Freewood-ForeverData), pfQuest (MIT) und die Zone aus QuestieDB (Forever, GPLv3-Bedingungen des Questie-Teams); Ketten zusaetzlich: Vorquest-Zusammenhang aus QuestieDB.
 local ADDON, NS = ...
 NS.CompData = {
-rev = 1795954943,
+rev = 1795959692,
 inst = {
 { "RFC", "Flammenschlund", "Ragefire Chasm", "d", 13, 18, { 389 } },
 { "WC", "Die Höhlen des Wehklagens", "Wailing Caverns", "d", 15, 25, { 43 } },

@@ -1,6 +1,6 @@
 # Freewood Codex
 
-**English · Deutsch** — Author: Lacustat · Version 0.58.1 · Interface 16001 (World of Warcraft: Forever)
+**English · Deutsch** — Author: Lacustat · Version 0.59.0 · Interface 16001 (World of Warcraft: Forever)
 
 ## Contents · Inhalt
 - [English](#english)
@@ -51,6 +51,7 @@ The Codex is the database of the Freewood family. It learns quests, creatures, o
 ### Handbook tab
 A main tab of its own with three pages. At the top right you pick the character: your current one by default, any other character of your account to look up.
 - **Professions:** all professions with their recipes (result, materials, skill, where it is learned), Forever recipes included. Filters: all, known by me, missing for me, Forever only; search. The tooltip shows which of your characters and which guild members know a recipe. Item tooltips show "Crafted with: Blacksmithing (215)".
+- **Level plan** (button on the professions page): the cheapest way from your skill to a target (75, 150, 225 or 300). It counts the chance of a skill-up per recipe, material prices (auction house, vendor, crafting it yourself, otherwise an estimate marked with ~), learning recipes (trainer or recipe item), ranks and what you already have in bags and bank – of this character and, if you like, of your other characters. Selling the results (vendor, auction house, disenchanting or the best of them) can be counted. One click puts the missing materials into the shopping list of Freewood Auction.
 - **Dungeons:** every dungeon (Forever dungeons included) with its quests, level, faction, quest giver and the chain before it, ticked off when done. The Codex learns more dungeon quests when players do quests inside.
 - **Raids & keys:** step by step to Molten Core, Onyxia (Alliance and Horde), Blackwing Lair, Ahn'Qiraj and Naxxramas, plus the keys for Upper Blackrock Spire, Scholomance and Blackrock Depths. With Freewood Guild you also see how far your guild members are.
 - `/fwhandbuch` opens the tab.
@@ -115,6 +116,7 @@ Der Codex ist die Datenbank der Freewood-Familie. Er lernt beim Spielen Quests, 
 ### Reiter Handbuch
 Ein eigener Hauptreiter mit drei Seiten. Oben rechts wählst du den Charakter: standardmäßig den aktuellen, zum Nachsehen jeden anderen Charakter deines Accounts.
 - **Berufe:** alle Berufe mit ihren Rezepten (Ergebnis, Material, Skill, wo man es lernt), Forever-Rezepte inklusive. Filter: alle, kann ich, fehlt mir, nur Forever; Suche. Der Tooltip zeigt, welche deiner Charaktere und welche Gildenmitglieder ein Rezept können. Im Item-Tooltip steht „Hergestellt mit: Schmiedekunst (215)“.
+- **Levelplan** (Knopf auf der Seite Berufe): der günstigste Weg von deinem Skill bis zum Ziel (75, 150, 225 oder 300). Gerechnet werden die Chance auf einen Skillpunkt je Rezept, Materialpreise (Auktionshaus, Händler, selbst herstellen, sonst ein Schätzwert mit ~), Rezepte lernen (Lehrer oder Rezept-Item), Rangstufen und was du schon in Taschen und Bank hast – von diesem Charakter und auf Wunsch auch von deinen anderen Charakteren. Der Verkauf der Ergebnisse (Händler, Auktionshaus, Entzaubern oder das Beste davon) lässt sich anrechnen. Ein Klick legt das fehlende Material in die Einkaufsliste von Freewood Auction.
 - **Dungeons:** jeder Dungeon (auch die Forever-Dungeons) mit seinen Quests, Stufe, Fraktion, Questgeber und der Kette davor, abgehakt, wenn erledigt. Der Codex lernt weitere Dungeon-Quests, wenn Spieler darin Quests machen.
 - **Raids & Schlüssel:** Schritt für Schritt zum Geschmolzenen Kern, zu Onyxia (Allianz und Horde), Pechschwingenhort, Ahn'Qiraj und Naxxramas, dazu die Schlüssel für Obere Schwarzfelsspitze, Scholomance und Schwarzfelstiefen. Mit Freewood Guild siehst du auch, wie weit deine Gildenmitglieder sind.
 - `/fwhandbuch` öffnet den Reiter.
