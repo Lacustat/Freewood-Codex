@@ -1,0 +1,10 @@
+Freewood-Codex - Hinweise zu fremden Daten · Notices for third-party data
+
+CodexCompData.lua (Reiter Handbuch / Handbook tab), Berufsrezepte · profession recipes:
+  AtlasLoot Classic (Forever), https://github.com/Hoizame/AtlasLootClassic
+  GNU General Public License, version 2 or (at your option) any later version.
+  Used under GPL-3.0-or-later together with Freewood-Codex.
+
+Quest data from Freewood-CodexData: pfQuest by Shagu, MIT License (see Freewood-CodexData/LICENSE-pfQuest.txt).
+Quest chain relations (only "is prerequisite of"): checked against QuestieDB (Forever), GPLv3 terms of the Questie team.
+Attune and ForeverDungeonJournal were used only for comparison; none of their data is included.

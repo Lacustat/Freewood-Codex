@@ -88,7 +88,8 @@ local function SnapshotNew()
                 end
             end
             list[#list + 1] = { name = info.name, item = item, diff = diff or "optimal", reag = reag,
-                learned = info.learned ~= false, hasDiff = diff ~= nil, trivial = tonumber(info.maxTrivialLevel) }
+                learned = info.learned ~= false, hasDiff = diff ~= nil, trivial = tonumber(info.maxTrivialLevel),
+                recipeID = tonumber(id) }   -- seit 0.58.0: Rezept-ID (= Zauber) fuer das Handbuch
         end
     end
     return { profession = name, skill = skill or 0, max = max or 0, list = list }
