@@ -1,0 +1,6 @@
+package-as: Freewood-Codex
+
+ignore:
+  - tests
+  - tools
+  - CHANGELOG.md

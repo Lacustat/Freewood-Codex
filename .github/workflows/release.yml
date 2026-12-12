@@ -1,0 +1,25 @@
+# Release: beim Push eines Tags (z. B. v0.4.0) baut der BigWigs-Packager die ZIP,
+# legt ein GitHub-Release an und laedt zu CurseForge hoch (wenn die .toc eine X-Curse-Project-ID hat).
+# Spielversion kommt aus "## Interface: 16001" -> Forever 1.60.1.
+# Secret im Repo: CF_API_KEY (CurseForge-API-Token).
+name: Release
+
+on:
+  push:
+    tags:
+      - "*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      CF_API_TOKEN: ${{ secrets.CF_API_KEY }}
+      GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: BigWigsMods/packager@v2
