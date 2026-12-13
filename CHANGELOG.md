@@ -2,7 +2,7 @@
 
 Die vollständige bisherige Beschreibung mit allen Versionseinträgen (vorher README.md). The complete previous description with all version entries (formerly README.md). Kurzfassung · Summary: [README.md](README.md).
 
-**Deutsch & English · German & English.** Autor · Author: Lacustat. Version 0.59.0 · Interface 16001 (World of Warcraft: Forever).
+**Deutsch & English · German & English.** Autor · Author: Lacustat. Version 0.60.0 · Interface 16001 (World of Warcraft: Forever).
 
 ![Codex_Items](https://github.com/Lacustat/Freewood-OctoWoW-Bilder/blob/main/database-item.jpg)
 
@@ -17,6 +17,7 @@ Die vollständige bisherige Beschreibung mit allen Versionseinträgen (vorher RE
 Die Datenbank der Freewood-Familie. Sie lernt beim Spielen Quests, Kreaturen, Objekte, Items und Gebiete und zeigt sie mit Suche, Filtern und Karte. Eigene Beobachtungen gehen den mitgelieferten Startdaten immer vor.
 
 ### Funktionen
+- Ab 0.60.0: Katalog-Abfrage bis ID 1 000 000 für alle Arten (vorher 250 000, Zauber 600 000). Neue Arten: Zonen/Karten (z, Name, Art, übergeordnete Karte über C_Map.GetMapInfo), Teilgebiete (a, Name über C_Map.GetAreaInfo) – beide aus dem Spiel selbst, sehr schnell – und Objekte (o, Name über einen Objekt-Link im Tooltip, auf Forever ungeprüft: zuerst /fwkatalog test o 1617). Befehl: /fwkatalog q|i|n|s|o|z|a. Im Spiel ungeprüft.
 - Ab 0.59.0: Handbuch: Berufs-Levelplan – günstigster Weg vom Skill bis zum Ziel (75/150/225/300) mit Skill-Chance, Auktions-, Händler- und Schätzpreisen, Rezept- und Rangkosten, Vorrat aus Taschen und Bank (auch anderer Charaktere), wählbarem Verkauf der Ergebnisse und Übernahme in die Einkaufsliste.
 - Ab 0.58.1: Handbuch: Dungeon- und Raid-Quests zusätzlich nach der Zone aus QuestieDB einsortiert (721 statt 151 Quests); im Spiel gelernte Zuordnungen kommen über die Startdaten zu allen.
 - Ab 0.58.0: Neuer Hauptreiter „Handbuch“: Berufe mit allen Rezepten (Material, Skill, Herkunft, wer es kann: eigene Charaktere und Gilde), Dungeons mit ihren Quests und Ketten, Raid-Zugänge und Schlüssel Schritt für Schritt; Charakter-Auswahl für den ganzen Account; Item-Tooltip „Hergestellt mit“; der Codex lernt Dungeon-Quests beim Spielen. /fwhandbuch.
@@ -72,6 +73,7 @@ GPL-3.0, siehe `LICENSE`.
 The database of the Freewood family. It learns quests, creatures, objects, items and zones while you play and shows them with search, filters and a map. Your own observations always win over the bundled starter data.
 
 ### Features
+- Since 0.60.0: Catalog query up to ID 1,000,000 for all kinds (before 250,000, spells 600,000). New kinds: zones/maps (z, name, type, parent map via C_Map.GetMapInfo), subzones (a, name via C_Map.GetAreaInfo) – both from the game itself, very fast – and objects (o, name via an object link in the tooltip, not verified on Forever: try /fwkatalog test o 1617 first). Command: /fwkatalog q|i|n|s|o|z|a. Not verified in game.
 - Since 0.59.0: Handbook: profession level plan – cheapest way from your skill to a target (75/150/225/300) with skill-up chance, auction, vendor and estimated prices, recipe and rank costs, stock from bags and bank (other characters too), selectable selling of results and transfer to the shopping list.
 - Since 0.58.1: Handbook: dungeon and raid quests additionally sorted by the QuestieDB zone (721 instead of 151 quests); assignments learned in game reach everyone through the starter data.
 - Since 0.58.0: New main tab "Handbook": professions with all recipes (materials, skill, source, who knows it: own characters and guild), dungeons with their quests and chains, raid attunements and keys step by step; character choice for the whole account; item tooltip "Crafted with"; the Codex learns dungeon quests while playing. /fwhandbuch.

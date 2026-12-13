@@ -8,7 +8,12 @@
 --   /fwquestkatalog              setzt den Lauf dort fort, wo er aufgehoert hat (Quest-IDs 1 bis 120000)
 --   /fwquestkatalog <von> <bis>  nur diesen Bereich
 --   /fwquestkatalog stop|status|neu
---   /fwkatalog <q|i|n|s> [von bis | stop | status | neu | test <id>]   dasselbe fuer Quests (q), Items (i), NPCs (n) und Zauber (s)
+--   /fwkatalog <q|i|n|s|o|z|a> [von bis | stop | status | neu | test <id>]   dasselbe fuer Quests (q), Items (i), NPCs (n),
+--     Zauber (s), Objekte (o), Karten/Zonen (z) und Teilgebiete (a). Seit 0.60.0 alle Arten bis ID 1 000 000.
+--
+-- Karten (z): C_Map.GetMapInfo (Name, Art, uebergeordnete Karte), Teilgebiete (a): C_Map.GetAreaInfo (Name). Beides liegt im
+-- Spiel selbst (keine Serveranfrage), darum sehr schnell. Objekte (o): Versuch ueber einen Objekt-Link im Tooltip wie bei
+-- NPCs; ob Forever das aufloest, ist ungeprueft (zuerst /fwkatalog test o <id>).
 --
 -- Zauber: C_Spell.GetSpellInfo (Name, Symbol) und C_Spell.GetSpellSubtext (Rang), ohne Beschreibung. Der Katalog sagt nur,
 -- welche Zauber-IDs es gibt; wer sie wirkt, lernt der Codex beim Kaempfen (Codex.Abilities).
@@ -16,7 +21,8 @@
 -- Items: C_Item.RequestLoadItemDataByID, danach GetItemInfo (Qualitaet, Stufe, Mindeststufe, Verkaufspreis, Name).
 -- NPCs: es gibt keine Abfrage nur mit ID; der Name kommt aus dem Tooltip eines Kreatur-Links (C_TooltipInfo.GetHyperlink).
 --
--- Ablage: db.cat = { loc = Sprache, pos/posi/posn = naechste ID, q = { [id] = "Stufe|Titel" }, i = { [id] = "Qualitaet|Stufe|Mindeststufe|Preis|Name" }, n = { [id] = "Name" }, s = { [id] = "Symbol|Rang|Name" } }. Die Startdaten (Freewood-ForeverData)
+-- Ablage: db.cat = { loc = Sprache, pos/posi/posn/poss/poso/posz/posa = naechste ID, q = { [id] = "Stufe|Titel" }, i = { [id] = "Qualitaet|Stufe|Mindeststufe|Preis|Name" }, n = { [id] = "Name" }, s = { [id] = "Symbol|Rang|Name" },
+--   o = { [id] = "Name" }, z = { [id] = "Art|Uebergeordnet|Name" }, a = { [id] = "Name" } }. Die Startdaten (Freewood-ForeverData)
 -- bringen einen fertigen Katalog mit (extra.cat); der eigene geht vor.
 
 local ADDON, NS = ...
@@ -31,7 +37,7 @@ local Cat = { rev = 0 }
 Codex.Catalog = Cat
 NS.Catalog = Cat
 
-local MAX_ID = 250000   -- Quests (Standard, wenn kein Bereich angegeben ist)
+local MAX_ID = 1000000  -- alle Arten (Standard, wenn kein Bereich angegeben ist), seit 0.60.0
 local BATCH = 20        -- Anfragen je Schub
 local PAUSE = 0.5       -- Sekunden zwischen den Schueben
 local HARVEST = 4       -- Sekunden bis zum Einsammeln der Antworten eines Schubs
@@ -47,6 +53,9 @@ local function Store()
     c.i = c.i or {}
     c.n = c.n or {}
     c.s = c.s or {}
+    c.o = c.o or {}
+    c.z = c.z or {}
+    c.a = c.a or {}
     if not c.loc then c.loc = _G.GetLocale and _G.GetLocale() or nil end
     return c
 end
@@ -217,15 +226,64 @@ local function ReadNpc(id)
     return CleanName(name)
 end
 
+-- Objekte (o): wie NPCs, aber mit Objekt-Link (ungeprueft, ob Forever das aufloest)
+local function ObjectLink(id)
+    return "unit:GameObject-0-0-0-0-" .. id .. "-0000000000"
+end
+
+local function ObjData(id)
+    local TI = _G.C_TooltipInfo
+    if not (TI and TI.GetHyperlink) then return nil end
+    local ok, data = pcall(TI.GetHyperlink, ObjectLink(id))
+    if ok and type(data) == "table" then return data end
+    return nil
+end
+
+local function ReqObject(id) ObjData(id) end
+
+local function ReadObject(id)
+    local data = ObjData(id)
+    local line = data and data.lines and data.lines[1]
+    local name = line and line.leftText
+    if type(name) ~= "string" or name == "" then return nil end
+    return CleanName(name)
+end
+
+-- Karten/Zonen (z): C_Map.GetMapInfo -> "Art|Uebergeordnet|Name" (Daten im Spiel, keine Anfrage noetig)
+local function ReadMap(id)
+    local CM = _G.C_Map
+    local ok, info = pcall(CM.GetMapInfo, id)
+    if not (ok and type(info) == "table") then return nil end
+    local name = info.name
+    if type(name) ~= "string" or name == "" then return nil end
+    return string.format("%d|%d|%s", math.floor(tonumber(info.mapType) or 0), math.floor(tonumber(info.parentMapID) or 0), CleanName(name))
+end
+
+-- Teilgebiete (a): C_Map.GetAreaInfo -> "Name"
+local function ReadArea(id)
+    local CM = _G.C_Map
+    local ok, name = pcall(CM.GetAreaInfo, id)
+    if not (ok and type(name) == "string" and name ~= "") then return nil end
+    return CleanName(name)
+end
+
+local function NoReq() end
+
 local KINDS = {
     q = { store = "q", pos = "pos", max = MAX_ID, req = ReqQuest, read = ReadQuest, label = "Quests",
         ready = function() local QL = _G.C_QuestLog return QL and QL.RequestLoadQuestByID and QL.GetTitleForQuestID end },
-    i = { store = "i", pos = "posi", max = 250000, req = ReqItem, read = ReadItem, label = "Items",
+    i = { store = "i", pos = "posi", max = MAX_ID, req = ReqItem, read = ReadItem, label = "Items",
         ready = function() return (_G.C_Item and (_G.C_Item.GetItemInfo or _G.C_Item.RequestLoadItemDataByID)) or _G.GetItemInfo end },
-    n = { store = "n", pos = "posn", max = 250000, req = ReqNpc, read = ReadNpc, label = "NPCs",
+    n = { store = "n", pos = "posn", max = MAX_ID, req = ReqNpc, read = ReadNpc, label = "NPCs",
         ready = function() return _G.C_TooltipInfo and _G.C_TooltipInfo.GetHyperlink end },
-    s = { store = "s", pos = "poss", max = 600000, req = ReqSpell, read = ReadSpell, label = "Zauber", batch = 100, harvest = 1.5, pause = 0.25,
+    s = { store = "s", pos = "poss", max = MAX_ID, req = ReqSpell, read = ReadSpell, label = "Zauber", batch = 100, harvest = 1.5, pause = 0.25,
         ready = function() local CS = _G.C_Spell return CS and CS.GetSpellInfo end },
+    o = { store = "o", pos = "poso", max = MAX_ID, req = ReqObject, read = ReadObject, label = "Objekte",
+        ready = function() return _G.C_TooltipInfo and _G.C_TooltipInfo.GetHyperlink end },
+    z = { store = "z", pos = "posz", max = MAX_ID, req = NoReq, read = ReadMap, label = "Zonen", batch = 1000, harvest = 0.05, pause = 0.05,
+        ready = function() local CM = _G.C_Map return CM and CM.GetMapInfo end },
+    a = { store = "a", pos = "posa", max = MAX_ID, req = NoReq, read = ReadArea, label = "Teilgebiete", batch = 1000, harvest = 0.05, pause = 0.05,
+        ready = function() local CM = _G.C_Map return CM and CM.GetAreaInfo end },
 }
 Cat.KINDS = KINDS
 
@@ -242,6 +300,26 @@ function Cat.GetItem(id)
     if r[1] then return unpack(r) end
     local b = Builtin()
     return P(b and b.i and b.i[id])
+end
+
+-- Objekt-Name, Karte (Name, Art, uebergeordnet) und Teilgebiet aus dem Katalog (0.60.0)
+local function Own(kind, id)
+    local db = Codex.db
+    local v = db and db.cat and db.cat[kind] and db.cat[kind][id]
+    if type(v) == "string" then return v end
+    local b = Builtin()
+    v = b and b[kind] and b[kind][id]
+    return type(v) == "string" and v or nil
+end
+
+function Cat.GetObject(id) return Own("o", id) end
+function Cat.GetArea(id) return Own("a", id) end
+function Cat.GetMap(id)
+    local v = Own("z", id)
+    if not v then return nil end
+    local mt, parent, name = v:match("^(%d+)|(%d+)|(.+)$")
+    if not name then return nil end
+    return name, tonumber(mt), tonumber(parent)
 end
 
 -- NPC-Name aus dem Katalog
@@ -308,8 +386,9 @@ local function Step(job)
     local c = Store()
     if job.resume and c then c[K.pos] = job.nextID end
     C_Timer.After(K.harvest or HARVEST, function() Harvest(job, a, b) end)
-    -- Fortschritt alle 10000 IDs
-    if math.floor(a / 10000) ~= math.floor(b / 10000) then
+    -- Fortschritt alle 10000 IDs (schnelle Arten wie Zonen: alle 100000)
+    local every = (K.batch or BATCH) >= 1000 and 100000 or 10000
+    if math.floor(a / every) ~= math.floor(b / every) then
         Say(string.format("%s: ID %d von %d ...", K.label, b, job.hi))
     end
     if job.nextID <= job.hi then
@@ -425,6 +504,6 @@ SLASH_FREEWOODCAT1 = "/fwkatalog"
 SlashCmdList["FREEWOODCAT"] = function(msg)
     msg = (msg or ""):lower():gsub("^%s+", "")
     local k, rest = msg:match("^(%a)%s*(.*)$")
-    if k == "q" or k == "i" or k == "n" or k == "s" then Handle(k, rest) return end
-    Say("benutze /fwkatalog q|i|n|s [von bis | stop | status | neu | test <id>]  (q = Quests, i = Items, n = NPCs, s = Zauber)")
+    if k and KINDS[k] then Handle(k, rest) return end
+    Say("benutze /fwkatalog q|i|n|s|o|z|a [von bis | stop | status | neu | test <id>]  (q = Quests, i = Items, n = NPCs, s = Zauber, o = Objekte, z = Zonen/Karten, a = Teilgebiete)")
 end
