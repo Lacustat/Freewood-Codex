@@ -8,8 +8,9 @@
 --   /fwquestkatalog              setzt den Lauf dort fort, wo er aufgehoert hat (Quest-IDs 1 bis 120000)
 --   /fwquestkatalog <von> <bis>  nur diesen Bereich
 --   /fwquestkatalog stop|status|neu
---   /fwkatalog <q|i|n|s|o|z|a> [von bis | stop | status | neu | test <id>]   dasselbe fuer Quests (q), Items (i), NPCs (n),
---     Zauber (s), Objekte (o), Karten/Zonen (z) und Teilgebiete (a). Seit 0.60.0 alle Arten bis ID 1 000 000.
+--   /fwkatalog <q|i|n|s|o|z|a|d> [von bis | stop | status | neu | test <id>]   dasselbe fuer Quests (q), Items (i), NPCs (n),
+--     Zauber (s), Objekte (o), Karten/Zonen (z), Teilgebiete (a) und Instanzen (d). Seit 0.60.0 alle Arten bis ID 1 000 000.
+-- Instanzen (d, seit 0.60.1): GetRealZoneText(Instanz-ID) = Name zur ID aus GetInstanceInfo (8. Rueckgabe), aus den Spieldaten.
 --
 -- Karten (z): C_Map.GetMapInfo (Name, Art, uebergeordnete Karte), Teilgebiete (a): C_Map.GetAreaInfo (Name). Beides liegt im
 -- Spiel selbst (keine Serveranfrage), darum sehr schnell. Objekte (o): Versuch ueber einen Objekt-Link im Tooltip wie bei
@@ -56,6 +57,7 @@ local function Store()
     c.o = c.o or {}
     c.z = c.z or {}
     c.a = c.a or {}
+    c.d = c.d or {}
     if not c.loc then c.loc = _G.GetLocale and _G.GetLocale() or nil end
     return c
 end
@@ -267,6 +269,23 @@ local function ReadArea(id)
     return CleanName(name)
 end
 
+-- Instanzen (d): GetRealZoneText(Instanz-ID) -> "Name". Liefert das Spiel fuer unbekannte IDs statt "" einen festen Text
+-- (z. B. die aktuelle Zone), wird dieser beim Start gemerkt und nie gespeichert.
+local instNoise
+local function InstanceText(id)
+    local f = _G.GetRealZoneText
+    if not f then return nil end
+    local ok, name = pcall(f, id)
+    if ok and type(name) == "string" and name ~= "" then return name end
+    return nil
+end
+
+local function ReadInstance(id)
+    local name = InstanceText(id)
+    if not name or name == instNoise then return nil end
+    return CleanName(name)
+end
+
 local function NoReq() end
 
 local KINDS = {
@@ -284,6 +303,8 @@ local KINDS = {
         ready = function() local CM = _G.C_Map return CM and CM.GetMapInfo end },
     a = { store = "a", pos = "posa", max = MAX_ID, req = NoReq, read = ReadArea, label = "Teilgebiete", batch = 1000, harvest = 0.05, pause = 0.05,
         ready = function() local CM = _G.C_Map return CM and CM.GetAreaInfo end },
+    d = { store = "d", pos = "posd", max = MAX_ID, req = NoReq, read = ReadInstance, label = "Instanzen", batch = 1000, harvest = 0.05, pause = 0.05,
+        ready = function() instNoise = InstanceText(99999999) return _G.GetRealZoneText end },
 }
 Cat.KINDS = KINDS
 
@@ -314,12 +335,21 @@ end
 
 function Cat.GetObject(id) return Own("o", id) end
 function Cat.GetArea(id) return Own("a", id) end
+function Cat.GetInstance(id) return Own("d", id) end
 function Cat.GetMap(id)
     local v = Own("z", id)
     if not v then return nil end
     local mt, parent, name = v:match("^(%d+)|(%d+)|(.+)$")
     if not name then return nil end
     return name, tonumber(mt), tonumber(parent)
+end
+
+-- Sprache des eigenen Katalogs ("de" / "en" / nil)
+function Cat.Lang()
+    local c = Codex.db and Codex.db.cat
+    local loc = c and c.loc
+    if type(loc) ~= "string" then return nil end
+    return loc:sub(1, 2) == "de" and "de" or "en"
 end
 
 -- NPC-Name aus dem Katalog
@@ -505,5 +535,5 @@ SlashCmdList["FREEWOODCAT"] = function(msg)
     msg = (msg or ""):lower():gsub("^%s+", "")
     local k, rest = msg:match("^(%a)%s*(.*)$")
     if k and KINDS[k] then Handle(k, rest) return end
-    Say("benutze /fwkatalog q|i|n|s|o|z|a [von bis | stop | status | neu | test <id>]  (q = Quests, i = Items, n = NPCs, s = Zauber, o = Objekte, z = Zonen/Karten, a = Teilgebiete)")
+    Say("benutze /fwkatalog q|i|n|s|o|z|a|d [von bis | stop | status | neu | test <id>]  (q = Quests, i = Items, n = NPCs, s = Zauber, o = Objekte, z = Zonen/Karten, a = Teilgebiete, d = Instanzen)")
 end

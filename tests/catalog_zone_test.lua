@@ -21,6 +21,7 @@ C_TooltipInfo = {
         return nil
     end,
 }
+GetRealZoneText = function(id) if id == 2999 then return "Scholomance" end if id == 30 then return "Alteractal" end return "Sumpfland" end
 SlashCmdList = {}
 assert(loadfile("CodexCatalog.lua"))("Freewood-Codex", NS)
 local Cat = NS.Catalog
@@ -44,6 +45,14 @@ eq(Cat.GetArea(88), nil, "leerer Name zaehlt nicht")
 assert(Cat.Start(1600, 1700, false, "o")) Run()
 eq(Cat.GetObject(1617), "Silberblatt", "Objekt ueber Tooltip-Link")
 eq(Cat.GetObject(1618), nil, "unbekanntes Objekt")
+
+-- Instanzen: GetRealZoneText; der feste Text fuer unbekannte IDs ("Sumpfland") wird nicht gespeichert
+eq(Cat.KINDS.d.max, 1000000, "Instanzen bis 1 Million")
+assert(Cat.Start(1, 3500, false, "d")) Run()
+eq(Cat.GetInstance(2999), "Scholomance", "Instanz-Name")
+eq(Cat.GetInstance(31), nil, "unbekannte ID nicht als 'Sumpfland' gemerkt")
+Codex.db.cat.loc = "deDE"
+eq(Cat.Lang(), "de", "Katalogsprache")
 
 -- Befehl kennt die neuen Arten
 SlashCmdList.FREEWOODCAT("z status")

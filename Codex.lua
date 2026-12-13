@@ -254,13 +254,16 @@ Codex.INSTANCES = {
     [531] = { "Tempel von Ahn'Qiraj", "Temple of Ahn'Qiraj" }, [533] = { "Naxxramas", "Naxxramas" },
 }
 
--- Name einer Instanz: eingebaute Liste (Deutsch / Englisch), sonst vom Spiel gelernt, sonst "Instanz #ID"
+-- Name einer Instanz: eingebaute Liste (Deutsch / Englisch), sonst vom Spiel gelernt, sonst Katalog, sonst "Instanz #ID"
 function Codex.InstanceName(id)
     local en = Codex.Lang() == "en"
     local b = Codex.INSTANCES[id]
     if b then return en and b[2] or b[1] end
     local learned = Codex.db and Codex.db.inames and Codex.db.inames[id]
     if learned then return learned end
+    -- Katalog "Instanzen" (GetRealZoneText, 0.60.1)
+    local cat = Codex.Catalog and Codex.Catalog.GetInstance and Codex.Catalog.GetInstance(id)
+    if cat then return cat end
     return string.format(FW.L.CODEX_INSTANCE_UNKNOWN or "Instance #%d", id)
 end
 

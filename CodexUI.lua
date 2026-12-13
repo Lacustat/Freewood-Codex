@@ -150,11 +150,17 @@ local function SeedOK()
     return Codex.Seed ~= nil and Codex.Seed.Available()
 end
 
--- Name einer Kreatur / eines Objekts: eigener Eintrag, sonst die Vorlage (nur wenn die Art bekannt ist)
+-- Name einer Kreatur / eines Objekts: eigener Eintrag, sonst die Vorlage (nur wenn die Art bekannt ist),
+-- sonst der Katalog (Server-Abfrage, 0.60.1)
 local function UnitTitle(u, id, kind)
     local name = Codex.NameOf(u)
     if not name and kind and SeedOK() then
         name = Codex.Seed.Name(kind, id)
+    end
+    if not name and type(id) == "number" then
+        local Cat = Codex.Catalog
+        if kind == "units" and Cat and Cat.GetNpc then name = Cat.GetNpc(id)
+        elseif kind == "objects" and Cat and Cat.GetObject then name = Cat.GetObject(id) end
     end
     return name or ("#" .. tostring(id))
 end
