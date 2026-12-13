@@ -533,6 +533,9 @@ SlashCmdList["FREEWOODQUESTCAT"] = function(msg) Handle("q", msg) end
 SLASH_FREEWOODCAT1 = "/fwkatalog"
 SlashCmdList["FREEWOODCAT"] = function(msg)
     msg = (msg or ""):lower():gsub("^%s+", "")
+    -- auch "test <art> <id>" (umgekehrte Reihenfolge, 0.60.2)
+    local tk, tid = msg:match("^test%s+(%a)%s+(%d+)$")
+    if tk and KINDS[tk] then Handle(tk, "test " .. tid) return end
     local k, rest = msg:match("^(%a)%s*(.*)$")
     if k and KINDS[k] then Handle(k, rest) return end
     Say("benutze /fwkatalog q|i|n|s|o|z|a|d [von bis | stop | status | neu | test <id>]  (q = Quests, i = Items, n = NPCs, s = Zauber, o = Objekte, z = Zonen/Karten, a = Teilgebiete, d = Instanzen)")

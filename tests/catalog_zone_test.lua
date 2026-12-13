@@ -58,6 +58,13 @@ eq(Cat.Lang(), "de", "Katalogsprache")
 SlashCmdList.FREEWOODCAT("z status")
 eq(printed[#printed]:find("Zonen") ~= nil, true, "Status Zonen")
 
+-- Test-Befehl in beiden Reihenfolgen
+local before = #printed
+SlashCmdList.FREEWOODCAT("test d 2999")
+eq(printed[before + 1] and printed[before + 1]:find("Instanzen%-Test ID 2999") ~= nil, true, "test d 2999")
+SlashCmdList.FREEWOODCAT("d test 2999")
+eq(printed[before + 2] and printed[before + 2]:find("Instanzen%-Test ID 2999") ~= nil, true, "d test 2999")
+
 -- Fortsetzen nach Ende
 Cat.KINDS.a.max = 2000
 Codex.db.cat.posa = 2001
