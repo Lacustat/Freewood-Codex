@@ -1,6 +1,6 @@
 # Freewood Codex
 
-**English · Deutsch** — Author: Lacustat · Version 0.60.2 · Interface 16001 (World of Warcraft: Forever)
+**English · Deutsch** — Author: Lacustat · Version 0.61.0 · Interface 16001 (World of Warcraft: Forever)
 
 ## Contents · Inhalt
 - [English](#english)

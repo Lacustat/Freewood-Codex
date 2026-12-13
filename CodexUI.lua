@@ -2655,6 +2655,16 @@ local function Build(content)
         sub[#sub + 1] = "ID " .. id
         if not live then sub[#sub + 1] = SeedTag() end
         D:Add({ style = "sub", text = table.concat(sub, "  |  "), indent = 76 })
+        -- Laut Server (Katalog): Untertitel und Stufe/Art, 0.61.0
+        if tkind == "units" and Codex.Catalog and Codex.Catalog.GetNpcInfo then
+            local _, csub, cinfo = Codex.Catalog.GetNpcInfo(id)
+            if csub or cinfo then
+                local parts = {}
+                if csub then parts[#parts + 1] = csub end
+                if cinfo then parts[#parts + 1] = cinfo end
+                D:Add({ style = "sub", text = string.format(L.CODEX_QUERY_SERVER, table.concat(parts, "  |  ")), indent = 76 })
+            end
+        end
         D.y = math.max(D.y, 72)
         if not live then
             D:Add({ style = "sub", text = L.CODEX_SEED_NOTE })

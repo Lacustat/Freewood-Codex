@@ -256,6 +256,19 @@ function NameUI.FindMaps(text, limit)
             out[#out + 1] = { id = -id, name = Codex.InstanceName(id) }
         end
     end
+    -- Instanzen aus dem Katalog (GetRealZoneText, 0.61.0)
+    local cat = Codex.db and Codex.db.cat and Codex.db.cat.d
+    if type(cat) == "table" then
+        local cids = {}
+        for id, name in pairs(cat) do
+            if type(id) == "number" and not Codex.INSTANCES[id] and type(name) == "string" and name:lower():find(text, 1, true) then cids[#cids + 1] = id end
+        end
+        table.sort(cids)
+        for _, id in ipairs(cids) do
+            if #out >= (limit or 6) then break end
+            out[#out + 1] = { id = -id, name = Codex.InstanceName(id) }
+        end
+    end
     for _, m in ipairs(MapIndex()) do
         if #out >= (limit or 6) then break end
         if m.lower:find(text, 1, true) and m.id ~= num then
@@ -689,9 +702,32 @@ function NameUI.Attach(f, getSel, onChanged, origin)
     end, "default")
     badButton:Hide()
 
+    -- "Beim Server abfragen" (fuer alle, 0.61.0): fragt Name (bei Kreaturen auch Untertitel und Stufe/Art) ab
+    local queryButton = UI.CreateButton(f, L.CODEX_QUERY_BTN, 170, 26, function(self)
+        local kind, id = getSel()
+        local Cat = Codex.Catalog
+        if not (Cat and Cat.QueryOne and kind and id) then return end
+        self:SetLabel(L.CODEX_QUERY_WAIT)
+        local ok = Cat.QueryOne(kind, id, function(entry)
+            self:SetLabel(L.CODEX_QUERY_BTN)
+            if entry then
+                FW:Print(string.format(L.CODEX_QUERY_OK, tostring(id), (entry:gsub("|", "  |  "))))
+            else
+                FW:Print(string.format(L.CODEX_QUERY_NONE, tostring(id)))
+            end
+            if onChanged then onChanged() end
+        end)
+        if not ok then
+            self:SetLabel(L.CODEX_QUERY_BTN)
+            FW:Print(L.CODEX_QUERY_NA)
+        end
+    end, "default")
+    queryButton:Hide()
+    UI.AttachTooltip(queryButton, function() return L.CODEX_QUERY_BTN end, function() return L.CODEX_QUERY_TIP end)
+
     -- Die Knoepfe stehen in einer eigenen Reihe unter "Zurueck/Favorit", von links nach rechts;
     -- ist der Platz zu knapp, laufen sie in die naechste Reihe. ctl.height ist die belegte Hoehe.
-    local strip = { propsButton, badButton, importButton, editButton }
+    local strip = { queryButton, propsButton, badButton, importButton, editButton }
     function ctl.Layout()
         local avail = (f:GetWidth() or 0) - origin.x
         if avail < 240 then avail = 640 end
@@ -736,6 +772,9 @@ function NameUI.Attach(f, getSel, onChanged, origin)
         if can and EDITABLE[kind] and id then editButton:Show() else editButton:Hide() end
         if can and EDITABLE[kind] then importButton:Show() else importButton:Hide() end
         if can and EDITABLE[kind] and id then propsButton:Show() else propsButton:Hide() end
+        local Cat = Codex.Catalog
+        local qk = Cat and Cat.FROM_KIND and Cat.FROM_KIND[kind]
+        if qk and id and Cat.KINDS[qk] and Cat.KINDS[qk].ready() then queryButton:Show() else queryButton:Hide() end
         if propsWin and propsWin:IsShown() and propsWin.fwKey ~= (tostring(kind) .. ":" .. tostring(id)) then propsWin:Hide() end
         if editWin and editWin:IsShown() and editWin.fwKey ~= (tostring(kind) .. ":" .. tostring(id)) then editWin:Hide() end
         if importWin and importWin:IsShown() and not EDITABLE[kind] then importWin:Hide() end

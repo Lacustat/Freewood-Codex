@@ -220,12 +220,33 @@ end
 
 local function ReqNpc(id) NpcData(id) end
 
+-- Stufen-Zeile im Tooltip erkennen ("Stufe 37 Untoter (Elite)", "Level ?? Undead")
+local function IsLevelLine(t)
+    if type(t) ~= "string" then return false end
+    local word = _G.LEVEL
+    if type(word) == "string" and word ~= "" and t:find(word, 1, true) then return true end
+    return t:find("^Stufe") ~= nil or t:find("^Level") ~= nil
+end
+
+-- "Name" oder "Name|Untertitel|Stufe/Art" (seit 0.61.0; Untertitel/Stufe nur, wenn der Tooltip sie liefert)
 local function ReadNpc(id)
     local data = NpcData(id)
-    local line = data and data.lines and data.lines[1]
+    local lines = data and data.lines
+    local line = lines and lines[1]
     local name = line and line.leftText
     if type(name) ~= "string" or name == "" then return nil end
-    return CleanName(name)
+    name = CleanName(name)
+    local sub, info
+    for i = 2, math.min(#lines, 5) do
+        local t = lines[i] and lines[i].leftText
+        if type(t) == "string" and t ~= "" then
+            t = CleanName(t)
+            if IsLevelLine(t) then info = t break end
+            if not sub then sub = t end
+        end
+    end
+    if sub or info then return name .. "|" .. (sub or "") .. "|" .. (info or "") end
+    return name
 end
 
 -- Objekte (o): wie NPCs, aber mit Objekt-Link (ungeprueft, ob Forever das aufloest)
@@ -353,13 +374,28 @@ function Cat.Lang()
 end
 
 -- NPC-Name aus dem Katalog
-function Cat.GetNpc(id)
+local function NpcRaw(id)
     local db = Codex.db
     local own = db and db.cat and db.cat.n and db.cat.n[id]
     if type(own) == "string" then return own end
     local b = Builtin()
     local v = b and b.n and b.n[id]
     return type(v) == "string" and v or nil
+end
+
+function Cat.GetNpc(id)
+    local v = NpcRaw(id)
+    if not v then return nil end
+    return (v:match("^([^|]+)")) or v
+end
+
+-- Name, Untertitel, Stufe/Art (die letzten beiden nil, wenn unbekannt)
+function Cat.GetNpcInfo(id)
+    local v = NpcRaw(id)
+    if not v then return nil end
+    local name, sub, info = v:match("^([^|]*)|([^|]*)|(.*)$")
+    if not name then return v end
+    return name, (sub ~= "" and sub or nil), (info ~= "" and info or nil)
 end
 
 ------------------------------------------------------------------------
@@ -539,4 +575,197 @@ SlashCmdList["FREEWOODCAT"] = function(msg)
     local k, rest = msg:match("^(%a)%s*(.*)$")
     if k and KINDS[k] then Handle(k, rest) return end
     Say("benutze /fwkatalog q|i|n|s|o|z|a|d [von bis | stop | status | neu | test <id>]  (q = Quests, i = Items, n = NPCs, s = Zauber, o = Objekte, z = Zonen/Karten, a = Teilgebiete, d = Instanzen)")
+end
+
+------------------------------------------------------------------------
+-- Einzelabfrage (Knopf "Beim Server abfragen" in der Datenbank) und Hintergrund-Abfrage (seit 0.61.0)
+------------------------------------------------------------------------
+-- Datenbank-Art -> Katalog-Art
+Cat.FROM_KIND = { units = "n", objects = "o", items = "i", quests = "q" }
+
+-- Eine ID beim Server/Spiel abfragen und im Katalog ablegen. cb(entry oder nil, kind, id). Rueckgabe: false, wenn nicht moeglich
+function Cat.QueryOne(kind, id, cb)
+    kind = Cat.FROM_KIND[kind] or kind
+    local K = KINDS[kind]
+    id = tonumber(id)
+    if not (K and id) or not K.ready() then return false end
+    K.req(id)
+    C_Timer.After(K.harvest and math.max(K.harvest, 1) or 2, function()
+        local entry = K.read(id)
+        local c = Store()
+        if entry and c then
+            local tbl = c[K.store]
+            if tbl[id] ~= entry then
+                tbl[id] = entry
+                Cat.rev = Cat.rev + 1
+                FW:Fire("CODEX_CHANGED", "catalog")
+            end
+        end
+        if cb then pcall(cb, entry, kind, id) end
+    end)
+    return true
+end
+
+-- Hintergrund: alle X Sekunden eine ID ohne Namen abfragen (Einstellung, Standard aus)
+local Auto = { queue = {}, tried = {}, found = 0, asked = 0, builtAt = -1000, open = {} }
+Cat.Auto = Auto
+Auto.INTERVALS = { 5, 10, 30, 60, 120 }
+Auto.REBUILD = 300          -- Sekunden: Liste der offenen IDs neu aufbauen
+Auto.MAX_TRIES = 2          -- je ID und Sitzung
+Auto.MAX_QUEUE = 3000
+
+local function Settings()
+    local db = Codex.db
+    if not db then return {} end
+    db.settings = db.settings or {}
+    return db.settings
+end
+
+function Auto.Enabled() return Settings().autoQuery == true end
+function Auto.Interval()
+    local v = tonumber(Settings().autoQueryEvery) or 10
+    if v < 5 then v = 5 end
+    return v
+end
+
+local function HasCat(kind, id)
+    local c = Codex.db and Codex.db.cat
+    return c and c[kind] and c[kind][id] ~= nil
+end
+
+-- Offene IDs sammeln: Kreaturen (zuletzt gesehen zuerst), Objekte, Quests, Items ohne Namen
+function Auto.Build()
+    local V = Codex.V and Codex.V() or Codex.db or {}
+    local lists = { n = {}, o = {}, q = {}, i = {} }
+    local units = {}
+    for id, u in pairs(V.units or {}) do
+        if type(id) == "number" and not (Codex.NameOf and Codex.NameOf(u)) and not HasCat("n", id) then
+            units[#units + 1] = { id = id, t = tonumber(u.lt) or 0 }
+        end
+    end
+    table.sort(units, function(a, b) return a.t > b.t end)
+    for _, e in ipairs(units) do lists.n[#lists.n + 1] = e.id end
+    for id, o in pairs(V.objects or {}) do
+        if type(id) == "number" and not (Codex.NameOf and Codex.NameOf(o)) and not HasCat("o", id) then lists.o[#lists.o + 1] = id end
+    end
+    for id, q in pairs(V.quests or {}) do
+        if type(id) == "number" and type(q) == "table" and not (q.t or q.cde or q.cen) and not HasCat("q", id) then lists.q[#lists.q + 1] = id end
+    end
+    -- Items: aus Beute der Kreaturen und Quest-Belohnungen, ohne Namen im Spiel, im Codex oder im Katalog
+    local seen, names, cn = {}, Codex.db and Codex.db.names or {}, Codex.db and Codex.db.cnames or {}
+    local Util = FW.Util
+    local function Item(id)
+        id = tonumber(id)
+        if not id or seen[id] or #lists.i >= Auto.MAX_QUEUE then return end
+        seen[id] = true
+        if names[id] or cn[id] or HasCat("i", id) then return end
+        local info = Util and Util.GetItem and Util.GetItem(id)
+        if info and info.name then return end
+        lists.i[#lists.i + 1] = id
+    end
+    for _, u in pairs(V.units or {}) do
+        if type(u) == "table" and type(u.d) == "table" then for iid in pairs(u.d) do Item(iid) end end
+    end
+    for _, q in pairs(V.quests or {}) do
+        if type(q) == "table" then
+            for _, key in ipairs({ "fixed", "choice", "qi" }) do
+                local t = q[key]
+                if type(t) == "table" then
+                    for k, v in pairs(t) do Item(type(v) == "table" and (v.id or v[1]) or (type(k) == "number" and k or v)) end
+                end
+            end
+        end
+    end
+    -- reihum mischen: n, i, q, o
+    local queue, order, idx = {}, { "n", "i", "q", "o" }, { n = 1, i = 1, q = 1, o = 1 }
+    if not (KINDS.o and KINDS.o.ready()) then lists.o = {} end
+    local more = true
+    while more and #queue < Auto.MAX_QUEUE do
+        more = false
+        for _, k in ipairs(order) do
+            local id = lists[k][idx[k]]
+            if id then
+                idx[k] = idx[k] + 1
+                more = true
+                if (Auto.tried[k .. id] or 0) < Auto.MAX_TRIES then queue[#queue + 1] = { k = k, id = id } end
+            end
+        end
+    end
+    Auto.queue = queue
+    Auto.open = { n = #lists.n, i = #lists.i, q = #lists.q, o = #lists.o }
+    Auto.builtAt = Now()
+    return queue
+end
+
+-- Ein Schritt: naechste offene ID abfragen
+function Auto.Step()
+    if not Auto.Enabled() then return false end
+    if _G.InCombatLockdown and _G.InCombatLockdown() then return false end
+    if Cat.job then return false end   -- ein Katalog-Lauf hat Vorrang
+    if Now() - Auto.builtAt >= Auto.REBUILD or #Auto.queue == 0 and Now() - Auto.builtAt >= 30 then Auto.Build() end
+    local e = table.remove(Auto.queue, 1)
+    if not e then return false end
+    local key = e.k .. e.id
+    Auto.tried[key] = (Auto.tried[key] or 0) + 1
+    Auto.asked = Auto.asked + 1
+    return Cat.QueryOne(e.k, e.id, function(entry)
+        if entry then
+            Auto.found = Auto.found + 1
+            if Auto.open[e.k] and Auto.open[e.k] > 0 then Auto.open[e.k] = Auto.open[e.k] - 1 end
+        end
+    end)
+end
+
+local function Tick()
+    pcall(Auto.Step)
+    C_Timer.After(Auto.Interval(), Tick)
+end
+Auto.Tick = Tick
+
+if FW.RegisterEvent then
+    FW:RegisterEvent("PLAYER_ENTERING_WORLD", function()
+        if Auto.started then return end
+        Auto.started = true
+        C_Timer.After(20, Tick)
+    end)
+end
+
+-- Einstellungen: Modul Codex, Bereich Datenbank
+local UI = FW.UI
+if UI and UI.RegisterSettingsSection then
+    UI:RegisterSettingsSection("codex-autoquery", {
+        module = "codex",
+        category = "database",
+        order = 108,
+        height = 190,
+        build = function(parent)
+            local L = FW.L
+            local f, stack = UI.CreateSection(parent, L.CODEX_AUTOQ_HEADER)
+            if f.AddInfo then f:AddInfo(L.CODEX_AUTOQ_NOTE) end
+            stack:Add(UI.CreateCheckbox(f, L.CODEX_AUTOQ_SWITCH,
+                function() return Auto.Enabled() end,
+                function(v) Settings().autoQuery = v and true or false if v then Auto.builtAt = -1000 end end), { fit = true, gap = 6 })
+            stack:Add(UI.CreateLabel(f, L.CODEX_AUTOQ_EVERY, { size = 12 }), { height = 16, gap = 8 })
+            local dd = UI.CreateDropdown(f, 200, 22, {
+                getOptions = function()
+                    local o = {}
+                    for _, v in ipairs(Auto.INTERVALS) do o[#o + 1] = { value = v, text = string.format(L.CODEX_AUTOQ_SECS, v) } end
+                    return o
+                end,
+                onChange = function(v) if v then Settings().autoQueryEvery = tonumber(v) end end,
+            })
+            stack:Add(dd, { height = 26, gap = 2 })
+            local state = UI.CreateLabel(f, "", { size = 11, color = "textDim" })
+            stack:Add(state, { fit = true, gap = 8 })
+            local function Show()
+                dd:SetValue(Auto.Interval())
+                local o = Auto.open
+                state:SetText(string.format(L.CODEX_AUTOQ_STATE, o.n or 0, o.i or 0, o.q or 0, o.o or 0, Auto.asked, Auto.found))
+            end
+            f.fwRefresh = Show
+            Show()
+            return f
+        end,
+        refresh = function(frame) if frame and frame.fwRefresh then frame.fwRefresh() end end,
+    })
 end

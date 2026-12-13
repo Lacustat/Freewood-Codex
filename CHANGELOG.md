@@ -2,7 +2,7 @@
 
 Die vollständige bisherige Beschreibung mit allen Versionseinträgen (vorher README.md). The complete previous description with all version entries (formerly README.md). Kurzfassung · Summary: [README.md](README.md).
 
-**Deutsch & English · German & English.** Autor · Author: Lacustat. Version 0.60.2 · Interface 16001 (World of Warcraft: Forever).
+**Deutsch & English · German & English.** Autor · Author: Lacustat. Version 0.61.0 · Interface 16001 (World of Warcraft: Forever).
 
 ![Codex_Items](https://github.com/Lacustat/Freewood-OctoWoW-Bilder/blob/main/database-item.jpg)
 
@@ -17,6 +17,7 @@ Die vollständige bisherige Beschreibung mit allen Versionseinträgen (vorher RE
 Die Datenbank der Freewood-Familie. Sie lernt beim Spielen Quests, Kreaturen, Objekte, Items und Gebiete und zeigt sie mit Suche, Filtern und Karte. Eigene Beobachtungen gehen den mitgelieferten Startdaten immer vor.
 
 ### Funktionen
+- Ab 0.61.0: Datenbank: Knopf „Beim Server abfragen“ (für alle) bei Kreaturen, Objekten, Items und Quests; bei Kreaturen kommen Untertitel und Stufe/Art mit („Laut Server: …“ in der Detailansicht). Neue Einstellung (Codex > Datenbank, Standard aus): „Fehlende Namen im Hintergrund abfragen“ – alle 5/10/30/60/120 Sekunden eine Kreatur, ein Item, eine Quest oder ein Objekt ohne Namen (Kreaturen zuerst, zuletzt gesehene zuerst), nie im Kampf, Pause während eines Katalog-Laufs, höchstens zwei Versuche je ID und Sitzung. Katalog-Instanzen erscheinen in der Zonensuche von „Eigenschaften“. Katalogformat NPC jetzt „Name|Untertitel|Stufe/Art“ (alte Einträge nur „Name“ bleiben gültig). Im Spiel ungeprüft.
 - Ab 0.60.2: /fwkatalog versteht den Test auch als „test <Art> <ID>“ (z. B. /fwkatalog test d 2999), nicht nur als „<Art> test <ID>“.
 - Ab 0.60.1: Kreaturen (und Objekte) ohne eigenen oder gelernten Namen zeigen in Liste und Detail den Namen aus dem Katalog statt „#ID“; eigene Einträge gehen vor. Neue Katalog-Art Instanzen (d): GetRealZoneText(Instanz-ID) liefert den Namen zur ID aus GetInstanceInfo, damit steht z. B. „Scholomance“ statt „Instanz #2999“ (selbst erkannte Namen gehen vor). Im Spiel ungeprüft, zuerst /fwkatalog test d 2999.
 - Ab 0.60.0: Katalog-Abfrage bis ID 1 000 000 für alle Arten (vorher 250 000, Zauber 600 000). Neue Arten: Zonen/Karten (z, Name, Art, übergeordnete Karte über C_Map.GetMapInfo), Teilgebiete (a, Name über C_Map.GetAreaInfo) – beide aus dem Spiel selbst, sehr schnell – und Objekte (o, Name über einen Objekt-Link im Tooltip, auf Forever ungeprüft: zuerst /fwkatalog test o 1617). Befehl: /fwkatalog q|i|n|s|o|z|a. Im Spiel ungeprüft.
@@ -75,6 +76,7 @@ GPL-3.0, siehe `LICENSE`.
 The database of the Freewood family. It learns quests, creatures, objects, items and zones while you play and shows them with search, filters and a map. Your own observations always win over the bundled starter data.
 
 ### Features
+- Since 0.61.0: Database: button "Ask the server" (for everyone) on creatures, objects, items and quests; creatures also get subtitle and level/type ("According to the server: …" in the details). New setting (Codex > Database, off by default): "Query missing names in the background" – every 5/10/30/60/120 seconds one creature, item, quest or object without a name (creatures first, most recently seen first), never in combat, paused during a catalog run, at most two tries per ID and session. Catalog instances appear in the zone search of "Properties". NPC catalog format now "Name|Subtitle|Level/type" (old entries with only "Name" stay valid). Not verified in game.
 - Since 0.60.2: /fwkatalog also accepts the test as "test <kind> <id>" (e.g. /fwkatalog test d 2999), not only as "<kind> test <id>".
 - Since 0.60.1: Creatures (and objects) without an own or learned name show the catalog name in list and details instead of "#ID"; own entries come first. New catalog kind instances (d): GetRealZoneText(instance ID) returns the name for the ID from GetInstanceInfo, so e.g. "Scholomance" shows instead of "Instance #2999" (names seen in the game come first). Not verified in game, try /fwkatalog test d 2999 first.
 - Since 0.60.0: Catalog query up to ID 1,000,000 for all kinds (before 250,000, spells 600,000). New kinds: zones/maps (z, name, type, parent map via C_Map.GetMapInfo), subzones (a, name via C_Map.GetAreaInfo) – both from the game itself, very fast – and objects (o, name via an object link in the tooltip, not verified on Forever: try /fwkatalog test o 1617 first). Command: /fwkatalog q|i|n|s|o|z|a. Not verified in game.
