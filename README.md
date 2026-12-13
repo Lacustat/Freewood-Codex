@@ -1,6 +1,6 @@
 # Freewood Codex
 
-**English · Deutsch** — Author: Lacustat · Version 0.61.1 · Interface 16001 (World of Warcraft: Forever)
+**English · Deutsch** — Author: Lacustat · Version 0.62.0 · Interface 16001 (World of Warcraft: Forever)
 
 ## Contents · Inhalt
 - [English](#english)
@@ -42,7 +42,8 @@ The Codex is the database of the Freewood family. It learns quests, creatures, o
 - What an item is used for ("material for" recipes) and where to buy it.
 
 ### Database tab
-- Sections for quests, creatures, objects, items, zones and the learning plan.
+- Sections for quests, creatures, objects, items, zones, dungeons and the learning plan.
+- Dungeons (since 0.62.0): every dungeon and raid with level range, bosses and elites, other creatures, quests, objects and notable loot (rare and better, with drop chance). Filter dungeons / raids / with creature data.
 - Search, filters (for example weapon + bow + epic), sorting and favourites.
 - Locations on the world map; open the Codex directly on an item with a modifier click in bags, chat or the auction house.
 - Extra tooltip lines: drops, vendors, quest use.
@@ -107,7 +108,8 @@ Der Codex ist die Datenbank der Freewood-Familie. Er lernt beim Spielen Quests, 
 - Wofür ein Gegenstand gebraucht wird („Material für“ Rezepte) und wo man ihn kaufen kann.
 
 ### Reiter Datenbank
-- Bereiche für Quests, Kreaturen, Objekte, Gegenstände, Zonen und den Lernplan.
+- Bereiche für Quests, Kreaturen, Objekte, Gegenstände, Zonen, Dungeons und den Lernplan.
+- Dungeons (ab 0.62.0): jeder Dungeon und Schlachtzug mit Stufenspanne, Bossen und Elite, weiteren Kreaturen, Quests, Objekten und bemerkenswerter Beute (selten und besser, mit Dropchance). Filter Dungeons / Schlachtzüge / mit Kreaturdaten.
 - Suche, Filter (zum Beispiel Waffe + Bogen + episch), Sortierung und Favoriten.
 - Fundorte auf der Weltkarte; den Codex per Tastenkombination und Klick direkt auf einem Gegenstand öffnen (Taschen, Chat, Auktionshaus).
 - Zusätzliche Tooltip-Zeilen: Beute, Händler, Questverwendung.

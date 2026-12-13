@@ -36,6 +36,7 @@ local cache, cacheAt, dirty = nil, 0, true
 
 function Zones.Invalidate()
     dirty = true
+    if Zones.DungeonsDirty then Zones.DungeonsDirty() end
 end
 
 FW:On("CODEX_CHANGED", function() dirty = true end, Zones)
@@ -187,6 +188,7 @@ end
 -- Sofort neu berechnen (zum Beispiel nach einer Aenderung im Fenster oder in Tests)
 function Zones.Refresh()
     dirty = true
+    if Zones.DungeonsDirty then Zones.DungeonsDirty() end
     cacheAt = -1e9
     return Zones.All()
 end
@@ -234,4 +236,202 @@ function Zones.ForLevel(level, tol)
         if Zones.Compare(key, level, tol) == "in" then out[#out + 1] = z end
     end
     return out
+end
+
+------------------------------------------------------------------------
+-- Dungeons und Schlachtzuege (0.62.0): Uebersicht fuer den Datenbank-Reiter "Dungeons".
+-- Eine Instanz ist ein Eintrag aus dem Handbuch (Codex.Comp, mit Raid-Kennung, Stufen und allen Instanz-IDs)
+-- oder eine nur in den Daten gesehene Instanz-ID ("#ID"). Kreaturen und Objekte gehoeren dazu ueber ihre
+-- Instanz-Sichtungen (iz) oder von Hand gesetzte Zonen (ez, negative Werte = Instanz).
+------------------------------------------------------------------------
+-- Schlachtfelder gehoeren nicht in die Liste (Alteractal, Kriegshymnenschlucht, Arathibecken)
+Zones.DG_SKIP = { [30] = true, [489] = true, [529] = true }
+local CLASS_RANK = { worldboss = 1, rareelite = 2, elite = 3, rare = 4 }
+Zones.CLASS_RANK = CLASS_RANK
+
+local dgCache, dgDirty = nil, true
+local dgOwner = {}
+FW:On("CODEX_CHANGED", function() dgDirty = true end, dgOwner)
+
+-- Instanz-IDs eines Datensatzes: { [instanzID] = Anzahl }
+function Zones.InstancesOf(e)
+    local out = {}
+    if type(e) ~= "table" then return out end
+    if type(e.ez) == "table" and #e.ez > 0 then
+        for _, m in ipairs(e.ez) do
+            if type(m) == "number" and m < 0 then out[-m] = 1 end
+        end
+        return out
+    end
+    if type(e.iz) == "table" and e.dg ~= false then
+        for id, n in pairs(e.iz) do
+            if type(id) == "number" then out[id] = n end
+        end
+    end
+    return out
+end
+
+local function BuildDungeons()
+    local Comp = Codex.Comp
+    local list, byKey, byId = {}, {}, {}
+    local function Get(key, rec)
+        local d = byKey[key]
+        if not d then
+            d = { key = key, rec = rec, raid = rec and rec.raid or false, ids = {}, idset = {}, units = {}, objects = {} }
+            byKey[key] = d
+            list[#list + 1] = d
+        end
+        return d
+    end
+    local function AddId(d, iid)
+        if not d.idset[iid] then
+            d.idset[iid] = true
+            d.ids[#d.ids + 1] = iid
+            byId[iid] = d
+        end
+    end
+    for _, rec in ipairs(Comp and Comp.instList or {}) do
+        local d = Get(rec.key, rec)
+        for _, iid in ipairs(rec.ids or {}) do AddId(d, iid) end
+    end
+    local V = Codex.V()
+    for _, kind in ipairs({ "units", "objects" }) do
+        for id, e in pairs(V[kind] or {}) do
+            if e.bad ~= true then
+                for iid, n in pairs(Zones.InstancesOf(e)) do
+                    if not Zones.DG_SKIP[iid] then
+                        local d = byId[iid]
+                        if not d then
+                            local rec = Comp and Comp.InstOfId and Comp.InstOfId(iid)
+                            d = Get(rec and rec.key or ("#" .. iid), rec)
+                            AddId(d, iid)
+                        end
+                        local t = d[kind]
+                        t[#t + 1] = { id = id, n = n }
+                    end
+                end
+            end
+        end
+    end
+    for _, d in ipairs(list) do
+        table.sort(d.ids)
+        local rec = d.rec
+        d.l1, d.l2 = rec and rec.l1, rec and rec.l2
+        if not d.l1 then
+            -- ohne Handbuch-Angabe: Spanne aus den Gebietsdaten der Instanz-IDs
+            for _, iid in ipairs(d.ids) do
+                local z = Zones.Get(-iid)
+                if z and z.lo then
+                    d.l1 = d.l1 and math.min(d.l1, z.lo) or z.lo
+                    d.l2 = d.l2 and math.max(d.l2, z.hi) or z.hi
+                end
+            end
+        end
+        if rec and Comp.InstLabel then
+            d.name = Comp.InstLabel(rec)
+        else
+            d.name = Codex.InstanceName(d.ids[1])
+        end
+    end
+    return list, byKey
+end
+
+-- Alle Instanzen: Liste { key, name, raid, ids, l1, l2, units = {{id, n}}, objects = {{id, n}} }, Zugriff nach Schluessel
+function Zones.Dungeons()
+    if dgDirty or not dgCache then
+        local ok, list, byKey = pcall(BuildDungeons)
+        if ok then dgCache = { list = list, byKey = byKey } elseif not dgCache then dgCache = { list = {}, byKey = {} } end
+        dgDirty = false
+    end
+    return dgCache.list, dgCache.byKey
+end
+
+function Zones.Dungeon(key)
+    local _, byKey = Zones.Dungeons()
+    return byKey[key]
+end
+
+function Zones.DungeonsDirty() dgDirty = true end
+
+function Zones.DungeonsRefresh()
+    dgDirty = true
+    return Zones.Dungeons()
+end
+
+-- Quests einer Instanz: Handbuch (Startdaten + gelernt), sonst nur gelernte Zuordnung (db.qinst, beste Instanz)
+function Zones.DungeonQuests(d)
+    local Comp = Codex.Comp
+    if d.rec and Comp and Comp.Quests then return Comp.Quests(d.key) end
+    local list = {}
+    for qid, insts in pairs(Codex.db and Codex.db.qinst or {}) do
+        local best, n = nil, 0
+        for inst, cnt in pairs(insts) do if cnt > n then best, n = inst, cnt end end
+        if best and d.idset[best] then list[#list + 1] = qid end
+    end
+    table.sort(list)
+    return list
+end
+
+-- Bosse und Elite zuerst (Weltboss, seltene Elite, Elite, selten), jeweils hoechste Stufe zuerst; dann die uebrigen nach Stufe
+function Zones.DungeonUnits(d)
+    local V = Codex.V()
+    local special, normal = {}, {}
+    for _, m in ipairs(d.units) do
+        local u = V.units and V.units[m.id]
+        if u then
+            local c = u.c
+            local e = { id = m.id, n = m.n, l1 = u.l1, l2 = u.l2 or u.l1, c = (c ~= nil and c ~= false) and c or nil }
+            if e.c then special[#special + 1] = e else normal[#normal + 1] = e end
+        end
+    end
+    table.sort(special, function(a, b)
+        local ra, rb = CLASS_RANK[a.c] or 5, CLASS_RANK[b.c] or 5
+        if ra ~= rb then return ra < rb end
+        if (a.l2 or 0) ~= (b.l2 or 0) then return (a.l2 or 0) > (b.l2 or 0) end
+        return a.id < b.id
+    end)
+    table.sort(normal, function(a, b)
+        if (a.l1 or 0) ~= (b.l1 or 0) then return (a.l1 or 0) < (b.l1 or 0) end
+        return a.id < b.id
+    end)
+    return special, normal
+end
+
+-- Bemerkenswerte Beute: Items ab Qualitaet minQ (Standard 3 = selten/blau) aus den Kreaturen und Objekten der Instanz,
+-- ohne Questgegenstaende. Je Item die beste Quelle (hoechste Chance). Sortiert nach Qualitaet, dann Chance.
+function Zones.DungeonLoot(d, minQ, limit)
+    minQ, limit = minQ or 3, limit or 15
+    local V = Codex.V()
+    local best = {}
+    local function Scan(kind, members)
+        for _, m in ipairs(members) do
+            local e = V[kind] and V[kind][m.id]
+            if e and type(e.d) == "table" and (e.k or 0) > 0 then
+                for itemID, dd in pairs(e.d) do
+                    if not dd.qi and (dd.n or 0) > 0 then
+                        local q = Codex.QualityOf(itemID)
+                        if q and q >= minQ then
+                            local ch = dd.n / e.k
+                            local cur = best[itemID]
+                            if not cur or ch > cur.chance then
+                                best[itemID] = { id = itemID, q = q, chance = ch, n = dd.n, k = e.k, src = m.id, kind = kind }
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    Scan("units", d.units)
+    Scan("objects", d.objects)
+    local list = {}
+    for _, e in pairs(best) do list[#list + 1] = e end
+    table.sort(list, function(a, b)
+        if a.q ~= b.q then return a.q > b.q end
+        if a.chance ~= b.chance then return a.chance > b.chance end
+        return a.id < b.id
+    end)
+    local total = #list
+    while #list > limit do table.remove(list) end
+    return list, total
 end

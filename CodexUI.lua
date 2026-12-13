@@ -30,6 +30,7 @@ local KINDS = {
     { id = "objects", label = "CODEX_KIND_OBJECTS" },
     { id = "items", label = "CODEX_KIND_ITEMS" },
     { id = "zones", label = "CODEX_KIND_ZONES" },
+    { id = "dungeons", label = "CODEX_KIND_DUNGEONS" },
     { id = "xp", label = "CODEX_KIND_XP" },
     { id = "learn", label = "CODEX_KIND_LEARN" },
 }
@@ -40,6 +41,7 @@ local SORTS = {
     objects = { "name", "recent", "gold", "data", "dist" },
     items = { "name", "price", "buy", "ah", "flip", "ilvl", "quality", "chance", "gph" },
     zones = { "name", "zlvl", "cnt", "recent" },
+    dungeons = { "zlvl", "name", "cnt", "qcnt" },
     xp = { "name", "recent", "xpm" },
     learn = { "step" },
 }
@@ -48,12 +50,12 @@ local SORT_ASC = { zlvl = true, zone = true, step = true, name = true, ttk = tru
 -- Anzeige des Sortierwerts in der Zeile: "money" (Kupfer), "secs", "num"
 local SORT_FORMAT = {
     gold = "money", gpm = "money", ahkill = "money", gpmah = "money", price = "money", buy = "money", ah = "money", flip = "money", gph = "money", money = "money",
-    ttk = "secs", qtime = "secs", lvl = "num", xp = "num", xpm = "num", data = "num", cnt = "num",
+    ttk = "secs", qtime = "secs", lvl = "num", xp = "num", xpm = "num", data = "num", cnt = "num", qcnt = "num",
 }
 local SORT_METRIC = {
     step = "step", price = "price", ilvl = "ilvl", quality = "quality", chance = "chance", gold = "gold", ttk = "ttk", gpm = "gpm", ahkill = "ahkill", gpmah = "gpmah",
     lvl = "lvl", xpm = "xpm", xp = "xp", money = "money", qtime = "qtime", buy = "buy", ah = "ah", flip = "flip", gph = "gph", data = "data",
-    zlvl = "zlvl", cnt = "cnt",
+    zlvl = "zlvl", cnt = "cnt", qcnt = "qcnt",
 }
 
 local XPTitle, XPKey
@@ -63,6 +65,8 @@ local ICON = {
     objects = "Interface\\Icons\\INV_Misc_Bag_10",
     items = "Interface\\Icons\\INV_Misc_QuestionMark",
     zones = "Interface\\Icons\\INV_Misc_Map_01",
+    dungeons = "Interface\\Icons\\INV_Misc_Key_03",
+    raid = "Interface\\Icons\\INV_Misc_Head_Dragon_01",
     xp = "Interface\\Icons\\INV_Misc_Book_09",
     learn = "Interface\\Icons\\INV_Misc_Note_01",
     plus = "Interface\\Buttons\\UI-PlusButton-Up",
@@ -881,6 +885,33 @@ local function BuildEntries(kind, text, flt, opts)
                 }
             end
         end
+    elseif kind == "dungeons" then
+        local Z = Codex.Zones
+        for _, d in ipairs(Z and Z.Dungeons and Z.Dungeons() or {}) do
+            local pass = true
+            if opts.dgSel == "dungeon" then pass = not d.raid
+            elseif opts.dgSel == "raid" then pass = d.raid
+            elseif opts.dgSel == "data" then pass = #d.units > 0 end
+            local hit = text == ""
+            if not hit then
+                hit = Match(text, d.name) or (d.rec and (Match(text, d.rec.de) or Match(text, d.rec.en) or text == d.rec.key:lower()))
+                for _, iid in ipairs(d.ids) do if tostring(iid) == text then hit = true end end
+            end
+            if pass and hit then
+                local nq = #Z.DungeonQuests(d)
+                local sub = {}
+                local range = RangeText(d.l1, d.l2)
+                if range then sub[#sub + 1] = range end
+                sub[#sub + 1] = d.raid and L.CODEX_DG_RAID or L.CODEX_DG_DUNGEON
+                sub[#sub + 1] = string.format(L.CODEX_DG_UNITS, #d.units)
+                sub[#sub + 1] = string.format(L.CODEX_DG_QUESTS, nq)
+                list[#list + 1] = {
+                    id = d.key, title = d.name, sub = table.concat(sub, "  |  "), icon = d.raid and ICON.raid or ICON.dungeons,
+                    name = d.name:lower(), recent = #d.units, l1 = d.l1, l2 = d.l2, zone = d.name:lower(),
+                    zlvl = d.l1 and (d.l1 * 1000 + (d.l2 or d.l1)) or 1e9, cnt = #d.units, qcnt = nq,
+                }
+            end
+        end
     elseif kind == "learn" then
         local plan = opts.class and Codex.LearnPlan(opts.class)
         if plan then
@@ -1024,6 +1055,7 @@ local function Build(content)
     local chainSel = nil     -- gewaehlte Questkette (nur Quests)
     local statusSel = nil    -- gewaehlter Quest-Status (nur Quests)
     local zoneSel = nil      -- gewaehlte Gebietsart (nur Gebiete)
+    local dgSel = nil        -- Dungeons / Schlachtzuege / mit Daten (nur Dungeons)
     local learnSel = nil     -- gewaehlte Klasse (Lernplan)
     local favOnly = {}       -- nur Favoriten je Art
     local collapsed = {}     -- eingeklappte Gebiete (Quests nach Gebiet)
@@ -1431,6 +1463,18 @@ local function Build(content)
         onChange = function(v) zoneSel = v; BumpAndRefresh() end,
     })
     zoneDD:Hide()
+    local DG_STEPS = { "dungeon", "raid", "data" }
+    local dgDD = UI.CreateDropdown(f, 186, 20, {
+        prefix = Prefix("CODEX_FILTER_DG"), allText = L.CODEX_FILTER_ALL,
+        getOptions = function()
+            local list = {}
+            for _, c in ipairs(DG_STEPS) do list[#list + 1] = { value = c, text = L["CODEX_DGF_" .. c:upper()] } end
+            return list
+        end,
+        textOf = function(v) return L["CODEX_DGF_" .. v:upper()] end,
+        onChange = function(v) dgSel = v; BumpAndRefresh() end,
+    })
+    dgDD:Hide()
     -- Klasse des Lernplans: die eigene, sonst die erste mit Daten
     local function EnsureLearnSel()
         local classes = Codex.LearnClasses()
@@ -1663,6 +1707,15 @@ local function Build(content)
             extra = true
         else
             zoneDD:Hide()
+        end
+        if kind == "dungeons" then
+            dgDD:ClearAllPoints()
+            dgDD:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -94)
+            dgDD:SetValue(dgSel)
+            dgDD:Show()
+            extra = true
+        else
+            dgDD:Hide()
         end
         if Codex.FavSupported(kind) then
             favToggle:Show()
@@ -2758,6 +2811,103 @@ local function Build(content)
         end
     end
 
+    -- Dungeon / Schlachtzug (0.62.0): Kopf, Bosse und Elite, uebrige Kreaturen, Quests, Objekte, bemerkenswerte Beute
+    local function ShowDungeon(key)
+        local Z = Codex.Zones
+        local d = Z and Z.Dungeon and Z.Dungeon(key)
+        if not d then return end
+        local V = Codex.V()
+        ShowPortrait(d.raid and ICON.raid or ICON.dungeons, nil)
+        D:Add({ style = "title", text = d.name, indent = 76 })
+        local sub = { d.raid and L.CODEX_DG_RAID or L.CODEX_DG_DUNGEON }
+        local range = RangeText(d.l1, d.l2)
+        if range then sub[#sub + 1] = range end
+        if #d.ids > 0 then
+            local ids = {}
+            for _, iid in ipairs(d.ids) do ids[#ids + 1] = tostring(iid) end
+            sub[#sub + 1] = string.format(L.CODEX_DG_IDS, table.concat(ids, ", "))
+        end
+        D:Add({ style = "sub", text = table.concat(sub, "  |  "), indent = 76 })
+        D.y = math.max(D.y, 72)
+        -- Stufen-Gebiet der Instanz (Reiter "Gebiete"), wenn es dort Daten gibt
+        for _, iid in ipairs(d.ids) do
+            if Z.Get(-iid) then
+                D:Add({ style = "link", text = Codex.MapName(-iid), icon = ICON.zones,
+                    right = L.CODEX_DG_ZONE_LINK, onClick = function() Go("zones", -iid) end })
+            end
+        end
+        local special, normal = Z.DungeonUnits(d)
+        local function UnitRow(m)
+            local ent = V.units and V.units[m.id]
+            local tag = m.c and (L["CODEX_PROPS_CLASS_" .. tostring(m.c)] or tostring(m.c)) or nil
+            D:Add({ style = "link", text = UnitTitle(ent, m.id, "units") .. "  (" .. (RangeText(m.l1, m.l2) or "?") .. ")",
+                right = tag, onClick = function() Go("units", m.id) end, icon = UnitIcon(ent) })
+        end
+        if #special > 0 then
+            D:Add({ style = "heading", text = string.format(L.CODEX_SEC_DG_BOSSES, #special) })
+            for i, m in ipairs(special) do
+                if i > 60 then break end
+                UnitRow(m)
+            end
+        end
+        if #normal > 0 then
+            D:Add({ style = "heading", text = string.format(L.CODEX_SEC_DG_UNITS, #normal) })
+            for i, m in ipairs(normal) do
+                if i > 120 then break end
+                UnitRow(m)
+            end
+        end
+        if #special == 0 and #normal == 0 then
+            D:Add({ style = "heading", text = string.format(L.CODEX_SEC_DG_UNITS, 0) })
+            D:Add({ style = "sub", text = L.CODEX_DG_NO_UNITS })
+        end
+        -- Quests (Handbuch + gelernt), mit Stufe, Geber und Erledigt-Haken
+        local quests = Z.DungeonQuests(d)
+        if #quests > 0 then
+            local Comp = Codex.Comp
+            local me = Comp and Comp.SelfKey and Comp.SelfKey()
+            D:Add({ style = "heading", text = string.format(L.CODEX_SEC_DG_QUESTS, #quests) })
+            for _, qid in ipairs(quests) do
+                local lvl = Comp and Comp.QuestLevel(qid)
+                local giver = Comp and Comp.QuestGiver(qid)
+                local fac = Comp and Comp.QuestFaction(qid)
+                local done = me and Comp.IsDone and Comp.IsDone(me, qid)
+                local title = (Comp and Comp.QuestTitle(qid) or ("Quest #" .. qid))
+                if fac then title = title .. "  |cff9a9aa3[" .. (fac == "A" and L.CODEX_DG_ALLY or L.CODEX_DG_HORDE) .. "]|r" end
+                local right = {}
+                if lvl then right[#right + 1] = string.format(L.CODEX_LEVEL, lvl) end
+                if giver then right[#right + 1] = giver end
+                if done then right[#right + 1] = "|cff40ff40" .. L.CODEX_DG_DONE .. "|r" end
+                D:Add({ style = "link", text = title, right = #right > 0 and table.concat(right, "  ") or nil,
+                    onClick = function() Go("quests", qid) end, icon = ICON.quests })
+            end
+        end
+        -- Objekte (Truhen, Erze, Questgegenstaende)
+        if #d.objects > 0 then
+            local objs = {}
+            for _, m in ipairs(d.objects) do objs[#objs + 1] = m end
+            table.sort(objs, function(a, b) return (a.n or 0) > (b.n or 0) or ((a.n or 0) == (b.n or 0) and a.id < b.id) end)
+            D:Add({ style = "heading", text = string.format(L.CODEX_SEC_DG_OBJECTS, #objs) })
+            for i, m in ipairs(objs) do
+                if i > 40 then break end
+                local ent = V.objects and V.objects[m.id]
+                D:Add({ style = "link", text = UnitTitle(ent, m.id, "objects"), onClick = function() Go("objects", m.id) end, icon = ICON.objects })
+            end
+        end
+        -- Bemerkenswerte Beute: blau und besser, beste Quelle je Item
+        local loot, total = Z.DungeonLoot(d, 3, 15)
+        if #loot > 0 then
+            D:Add({ style = "heading", text = L.CODEX_SEC_DG_LOOT })
+            D:Add({ style = "sub", text = total > #loot and string.format(L.CODEX_DG_LOOT_MORE, #loot, total) or L.CODEX_DG_LOOT_NOTE })
+            for _, e in ipairs(loot) do
+                local src = V[e.kind] and V[e.kind][e.src]
+                local right = FormatChance(e.chance) .. "  " .. UnitTitle(src, e.src, e.kind)
+                if e.k < 10 then right = "|cff9d9d9d~ " .. right .. "|r" end
+                ItemRow(e.id, right, 0)
+            end
+        end
+    end
+
     local function ShowLearn(lv)
         local plan = learnSel and Codex.LearnPlan(learnSel)
         local g = plan and plan.levels[lv]
@@ -3101,6 +3251,7 @@ local function Build(content)
             elseif kind == "xp" then ShowXP(selected)
             elseif kind == "learn" then ShowLearn(selected)
             elseif kind == "zones" then ShowZone(selected)
+            elseif kind == "dungeons" then ShowDungeon(selected)
             else ShowEntity(kind, selected) end
         end
         D:Finish()
@@ -3233,12 +3384,12 @@ local function Build(content)
         local role = roleSel[kind]
         local reverse = sortRev[kind] == true
         -- unveraendert (zum Beispiel beim Anklicken einer Zeile): die gemerkte Liste wiederverwenden
-        local key = table.concat({ kind, search, mode, tostring(reverse), tostring(farmOn and kind == "units"), tostring(seed), tostring(role), tostring(chainSel), tostring(statusSel), tostring(zoneSel), tostring(learnSel), tostring(favOnly[kind]), FilterKey(), dataVersion }, "\1")
+        local key = table.concat({ kind, search, mode, tostring(reverse), tostring(farmOn and kind == "units"), tostring(seed), tostring(role), tostring(chainSel), tostring(statusSel), tostring(zoneSel), tostring(dgSel), tostring(learnSel), tostring(favOnly[kind]), FilterKey(), dataVersion }, "\1")
         -- Quest-Status aendert sich im Spiel laufend: mit Statusfilter immer neu aufbauen
         if memo.key == key and mode ~= "dist" and not statusSel then
             return memo.list
         end
-        local entries, missing = BuildEntries(kind, search, flt, { seed = seed, role = role, chain = chainSel, status = statusSel, zoneSel = zoneSel,
+        local entries, missing = BuildEntries(kind, search, flt, { seed = seed, role = role, chain = chainSel, status = statusSel, zoneSel = zoneSel, dgSel = dgSel,
             class = kind == "learn" and EnsureLearnSel() or nil, fav = favOnly[kind] })
         local metric = SORT_METRIC[mode]
         if mode == "dist" then

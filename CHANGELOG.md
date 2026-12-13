@@ -2,7 +2,7 @@
 
 Die vollständige bisherige Beschreibung mit allen Versionseinträgen (vorher README.md). The complete previous description with all version entries (formerly README.md). Kurzfassung · Summary: [README.md](README.md).
 
-**Deutsch & English · German & English.** Autor · Author: Lacustat. Version 0.61.1 · Interface 16001 (World of Warcraft: Forever).
+**Deutsch & English · German & English.** Autor · Author: Lacustat. Version 0.62.0 · Interface 16001 (World of Warcraft: Forever).
 
 ![Codex_Items](https://github.com/Lacustat/Freewood-OctoWoW-Bilder/blob/main/database-item.jpg)
 
@@ -17,6 +17,7 @@ Die vollständige bisherige Beschreibung mit allen Versionseinträgen (vorher RE
 Die Datenbank der Freewood-Familie. Sie lernt beim Spielen Quests, Kreaturen, Objekte, Items und Gebiete und zeigt sie mit Suche, Filtern und Karte. Eigene Beobachtungen gehen den mitgelieferten Startdaten immer vor.
 
 ### Funktionen
+- Ab 0.62.0: Neuer Datenbank-Reiter „Dungeons“: alle Dungeons und Schlachtzüge (aus dem Handbuch und aus den gesammelten Daten) mit Stufenspanne, Zahl der Kreaturen und Quests, Suche, Sortierung und Filter Dungeons / Schlachtzüge / mit Kreaturdaten. Im Detail: Bosse und Elite zuerst, dann die übrigen Kreaturen, Quests mit Stufe, Geber und Erledigt-Haken, Objekte und „Bemerkenswerte Beute“ (blaue und bessere Items mit bester Quelle und Dropchance). Der Dungeon-Filter unter „Gebiete“ bleibt. Im Spiel ungeprüft.
 - Ab 0.61.1: „Beim Server abfragen“ benennt auch die Zonen des Eintrags: unbekannte Instanz-IDs (z. B. „Instanz #2994“) werden über GetRealZoneText abgefragt und im Chat gemeldet. Die Hintergrund-Abfrage nimmt unbekannte Instanzen aus allen Kreaturen und Objekten zuerst dran. Im Spiel ungeprüft.
 - Ab 0.61.0: Datenbank: Knopf „Beim Server abfragen“ (für alle) bei Kreaturen, Objekten, Items und Quests; bei Kreaturen kommen Untertitel und Stufe/Art mit („Laut Server: …“ in der Detailansicht). Neue Einstellung (Codex > Datenbank, Standard aus): „Fehlende Namen im Hintergrund abfragen“ – alle 5/10/30/60/120 Sekunden eine Kreatur, ein Item, eine Quest oder ein Objekt ohne Namen (Kreaturen zuerst, zuletzt gesehene zuerst), nie im Kampf, Pause während eines Katalog-Laufs, höchstens zwei Versuche je ID und Sitzung. Katalog-Instanzen erscheinen in der Zonensuche von „Eigenschaften“. Katalogformat NPC jetzt „Name|Untertitel|Stufe/Art“ (alte Einträge nur „Name“ bleiben gültig). Im Spiel ungeprüft.
 - Ab 0.60.2: /fwkatalog versteht den Test auch als „test <Art> <ID>“ (z. B. /fwkatalog test d 2999), nicht nur als „<Art> test <ID>“.
@@ -77,6 +78,7 @@ GPL-3.0, siehe `LICENSE`.
 The database of the Freewood family. It learns quests, creatures, objects, items and zones while you play and shows them with search, filters and a map. Your own observations always win over the bundled starter data.
 
 ### Features
+- Since 0.62.0: New database tab "Dungeons": all dungeons and raids (from the handbook and from collected data) with level range, number of creatures and quests, search, sorting and a filter dungeons / raids / with creature data. The detail shows bosses and elites first, then the other creatures, quests with level, giver and done mark, objects and "Notable loot" (rare and better items with the best source and drop chance). The dungeon filter under "Zones" stays. Not verified in game.
 - Since 0.61.1: "Ask the server" also names the zones of the entry: unknown instance IDs (e.g. "Instance #2994") are asked via GetRealZoneText and reported in chat. The background query handles unknown instances of all creatures and objects first. Not verified in game.
 - Since 0.61.0: Database: button "Ask the server" (for everyone) on creatures, objects, items and quests; creatures also get subtitle and level/type ("According to the server: …" in the details). New setting (Codex > Database, off by default): "Query missing names in the background" – every 5/10/30/60/120 seconds one creature, item, quest or object without a name (creatures first, most recently seen first), never in combat, paused during a catalog run, at most two tries per ID and session. Catalog instances appear in the zone search of "Properties". NPC catalog format now "Name|Subtitle|Level/type" (old entries with only "Name" stay valid). Not verified in game.
 - Since 0.60.2: /fwkatalog also accepts the test as "test <kind> <id>" (e.g. /fwkatalog test d 2999), not only as "<kind> test <id>".
