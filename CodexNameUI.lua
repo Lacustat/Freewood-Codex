@@ -717,6 +717,15 @@ function NameUI.Attach(f, getSel, onChanged, origin)
             end
             if onChanged then onChanged() end
         end)
+        -- Zonen (Instanz-Namen) des Eintrags gleich mit abfragen (0.61.1)
+        if ok and Cat.QueryZones then
+            Cat.QueryZones(kind, id, function(found)
+                if #found > 0 then
+                    FW:Print(string.format(L.CODEX_QUERY_ZONES, table.concat(found, ", ")))
+                    if onChanged then onChanged() end
+                end
+            end)
+        end
         if not ok then
             self:SetLabel(L.CODEX_QUERY_BTN)
             FW:Print(L.CODEX_QUERY_NA)

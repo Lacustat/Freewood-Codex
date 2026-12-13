@@ -606,6 +606,50 @@ function Cat.QueryOne(kind, id, cb)
     return true
 end
 
+-- Instanz-ID ohne Namen? (eingebaut, im Spiel gelernt oder im Katalog = bekannt)
+function Cat.InstanceKnown(iid)
+    if Codex.INSTANCES and Codex.INSTANCES[iid] then return true end
+    local db = Codex.db
+    if db and db.inames and db.inames[iid] then return true end
+    local c = db and db.cat
+    return c and c.d and c.d[iid] ~= nil or false
+end
+
+-- Instanz-IDs eines Datensatzes (Sichtungen iz, eingetragene Zonen ez mit negativer ID), die noch keinen Namen haben
+function Cat.UnknownInstances(ent)
+    local out, seen = {}, {}
+    if type(ent) ~= "table" then return out end
+    local function Add(iid)
+        iid = tonumber(iid)
+        if iid and iid > 0 and not seen[iid] and not Cat.InstanceKnown(iid) then seen[iid] = true out[#out + 1] = iid end
+    end
+    if type(ent.iz) == "table" then for iid in pairs(ent.iz) do Add(iid) end end
+    if type(ent.ez) == "table" then for _, m in ipairs(ent.ez) do if type(m) == "number" and m < 0 then Add(-m) end end end
+    local ed = ent.ed
+    if type(ed) == "table" and type(ed.z) == "table" then for _, m in ipairs(ed.z) do if type(m) == "number" and m < 0 then Add(-m) end end end
+    table.sort(out)
+    return out
+end
+
+-- Zonen (Instanz-Namen) eines Eintrags abfragen. cb(gefundene Namen als Liste). Rueckgabe: Anzahl gestellter Anfragen
+function Cat.QueryZones(kind, id, cb)
+    local V = Codex.V and Codex.V() or Codex.db or {}
+    local ent = kind == "units" and V.units and V.units[id] or kind == "objects" and V.objects and V.objects[id] or nil
+    local ids = Cat.UnknownInstances(ent)
+    if #ids == 0 then if cb then pcall(cb, {}) end return 0 end
+    local left, found = #ids, {}
+    for _, iid in ipairs(ids) do
+        local ok = Cat.QueryOne("d", iid, function(entry)
+            if entry then found[#found + 1] = string.format("#%d %s", iid, entry) end
+            left = left - 1
+            if left == 0 and cb then pcall(cb, found) end
+        end)
+        if not ok then left = left - 1 end
+    end
+    if left == 0 and cb then pcall(cb, found) end
+    return #ids
+end
+
 -- Hintergrund: alle X Sekunden eine ID ohne Namen abfragen (Einstellung, Standard aus)
 local Auto = { queue = {}, tried = {}, found = 0, asked = 0, builtAt = -1000, open = {} }
 Cat.Auto = Auto
@@ -636,7 +680,15 @@ end
 -- Offene IDs sammeln: Kreaturen (zuletzt gesehen zuerst), Objekte, Quests, Items ohne Namen
 function Auto.Build()
     local V = Codex.V and Codex.V() or Codex.db or {}
-    local lists = { n = {}, o = {}, q = {}, i = {} }
+    local lists = { d = {}, n = {}, o = {}, q = {}, i = {} }
+    local dseen = {}
+    for _, tbl in ipairs({ V.units or {}, V.objects or {} }) do
+        for _, e in pairs(tbl) do
+            for _, iid in ipairs(Cat.UnknownInstances(e)) do
+                if not dseen[iid] then dseen[iid] = true lists.d[#lists.d + 1] = iid end
+            end
+        end
+    end
     local units = {}
     for id, u in pairs(V.units or {}) do
         if type(id) == "number" and not (Codex.NameOf and Codex.NameOf(u)) and not HasCat("n", id) then
@@ -678,6 +730,12 @@ function Auto.Build()
     end
     -- reihum mischen: n, i, q, o
     local queue, order, idx = {}, { "n", "i", "q", "o" }, { n = 1, i = 1, q = 1, o = 1 }
+    -- Instanz-Namen zuerst (wenige, sofort aus den Spieldaten)
+    if KINDS.d and KINDS.d.ready() then
+        for _, iid in ipairs(lists.d) do
+            if (Auto.tried["d" .. iid] or 0) < Auto.MAX_TRIES then queue[#queue + 1] = { k = "d", id = iid } end
+        end
+    end
     if not (KINDS.o and KINDS.o.ready()) then lists.o = {} end
     local more = true
     while more and #queue < Auto.MAX_QUEUE do
@@ -692,7 +750,7 @@ function Auto.Build()
         end
     end
     Auto.queue = queue
-    Auto.open = { n = #lists.n, i = #lists.i, q = #lists.q, o = #lists.o }
+    Auto.open = { n = #lists.n, i = #lists.i, q = #lists.q, o = #lists.o, d = #lists.d }
     Auto.builtAt = Now()
     return queue
 end
@@ -760,7 +818,7 @@ if UI and UI.RegisterSettingsSection then
             local function Show()
                 dd:SetValue(Auto.Interval())
                 local o = Auto.open
-                state:SetText(string.format(L.CODEX_AUTOQ_STATE, o.n or 0, o.i or 0, o.q or 0, o.o or 0, Auto.asked, Auto.found))
+                state:SetText(string.format(L.CODEX_AUTOQ_STATE, o.n or 0, o.i or 0, o.q or 0, o.o or 0, o.d or 0, Auto.asked, Auto.found))
             end
             f.fwRefresh = Show
             Show()

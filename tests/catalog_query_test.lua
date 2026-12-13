@@ -10,7 +10,7 @@ Freewood = FW
 local Codex = { db = { settings = {}, names = {}, cnames = {} } }
 Codex.NameOf = function(e) return e.cde or e.cen or e.n end
 local view = {
-    units = { [250624] = { lt = 50, d = { [5] = 1, [7] = 1 } }, [250626] = { lt = 90 }, [11] = { n = "Wolf", lt = 99 } },
+    units = { [250624] = { lt = 50, d = { [5] = 1, [7] = 1 } }, [250626] = { lt = 90, iz = { [2994] = 3, [389] = 1 } }, [11] = { n = "Wolf", lt = 99 } },
     objects = {}, quests = { [9000] = { fixed = { 6 } }, [9001] = { t = "Hat Titel" } },
 }
 Codex.V = function() return view end
@@ -25,6 +25,8 @@ C_TooltipInfo = {
 }
 C_QuestLog = { RequestLoadQuestByID = function() end, GetTitleForQuestID = function(id) return id == 9000 and "Die Ruinen" or nil end }
 GetItemInfo = function(id) if id == 5 then return "Knochenstaub", nil, 1, 30, 0, nil, nil, nil, nil, nil, 3 end end
+GetRealZoneText = function(id) if id == 2994 then return "Burg Alcaz" end return "" end
+Codex.INSTANCES = { [389] = { "Flammenschlund", "Ragefire Chasm" } }
 SlashCmdList = {}
 assert(loadfile("CodexCatalog.lua"))("Freewood-Codex", NS)
 local Cat = NS.Catalog
@@ -57,16 +59,32 @@ eq(Auto.Interval(), 30, "Intervall eingestellt")
 Codex.db.settings.autoQueryEvery = 1
 eq(Auto.Interval(), 5, "mindestens 5 s")
 
+-- 2b) Zonen eines Eintrags: nur unbekannte Instanzen (389 ist eingebaut)
+local ids = Cat.UnknownInstances(view.units[250626])
+eq(#ids, 1, "eine unbekannte Instanz")
+eq(ids[1], 2994, "Instanz 2994")
+local zfound
+eq(Cat.QueryZones("units", 250626, function(f) zfound = f end), 1, "eine Anfrage")
+Run()
+eq(zfound and zfound[1], "#2994 Burg Alcaz", "Zonenname gefunden")
+eq(Cat.GetInstance(2994), "Burg Alcaz", "im Katalog")
+eq(#Cat.UnknownInstances(view.units[250626]), 0, "jetzt bekannt")
+Codex.db.cat.d[2994] = nil   -- fuer die Hintergrund-Liste wieder offen
+
 -- 3) Liste: Kreatur 250624 hat schon einen Katalognamen, 250626 nicht; Wolf hat einen Namen
 Auto.Build()
 eq(Auto.open.n, 1, "eine Kreatur offen")
-eq(Auto.queue[1].k, "n", "Kreaturen zuerst")
-eq(Auto.queue[1].id, 250626, "die offene Kreatur")
+eq(Auto.queue[1].k, "d", "Instanzen zuerst")
+eq(Auto.queue[1].id, 2994, "offene Instanz")
+eq(Auto.open.d, 1, "eine Instanz offen")
+eq(Auto.queue[2].k, "n", "dann Kreaturen")
+eq(Auto.queue[2].id, 250626, "die offene Kreatur")
 eq(Auto.open.i, 2, "Items 5 und 6 offen (7 hat einen Namen)")
 eq(Auto.open.q, 1, "Quest 9000 ohne Titel")
 
 -- 4) Schritte: Kreatur, Item, Quest werden gefunden
-for _ = 1, 4 do Auto.Step() Run() end
+for _ = 1, 5 do Auto.Step() Run() end
+eq(Cat.GetInstance(2994), "Burg Alcaz", "Instanz im Hintergrund gefunden")
 eq(Cat.GetNpc(250626), "Kreischende Banshee", "Banshee gefunden")
 eq(Codex.db.cat.i[5] ~= nil, true, "Item 5 gefunden")
 eq(Cat.Get(9000), "Die Ruinen", "Quest gefunden")
