@@ -2811,6 +2811,123 @@ local function Build(content)
         end
     end
 
+    -- Quests einer Instanz nach Vorbereitung (Codex.DgPrep) und Stand der Gruppe
+    local function ShowDungeonQuests(d, Prep)
+        local Comp = Codex.Comp
+        local groups = Prep.ForDungeon(d)
+        if #groups.all == 0 then return end
+        local group = Prep.GroupState(d.key)
+        if #group > 0 then Prep.Request(d.key) end
+        D:Add({ style = "heading", text = string.format(L.CODEX_SEC_DG_QUESTS, #groups.all) })
+        local sum = {}
+        for _, st in ipairs(Prep.ORDER) do
+            if #groups[st] > 0 then sum[#sum + 1] = string.format("%s %d", L["CODEX_DGQ_" .. st:upper()], #groups[st]) end
+        end
+        D:Add({ style = "sub", text = table.concat(sum, "  |  ") })
+        -- alle Geber der annehmbaren Quests (und der Kettenanfaenge) auf der Karte
+        local pts = {}
+        local function AddGiver(qid)
+            local p = Prep.Giver(qid)
+            if p then pts[#pts + 1] = { m = p.m, x = p.x, y = p.y, n = 4, pin = true, name = Comp.QuestTitle(qid) } end
+        end
+        for _, e in ipairs(groups.ready) do AddGiver(e.id) end
+        for _, e in ipairs(groups.pre) do if e.start and Codex.QuestStatus(e.start) ~= "active" then AddGiver(e.start) end end
+        if #pts > 0 and Codex.Map and Codex.Map.Show then
+            D:Add({ style = "link", text = string.format(L.CODEX_DG_GIVERS_MAP, #pts), icon = ICON.zones,
+                onClick = function() Codex.Map:Show(pts, d.name) end })
+        end
+        local function Tags(e)
+            local t = ""
+            if e.fac == "A" then t = t .. "  |cff4a9eff[" .. L.CODEX_DG_ALLY .. "]|r"
+            elseif e.fac == "H" then t = t .. "  |cffff4a4a[" .. L.CODEX_DG_HORDE .. "]|r" end
+            if e.classes then
+                local names = {}
+                for _, cid in ipairs(e.classes) do
+                    names[#names + 1] = Prep.ClassColor(Prep.CLASS_TOKEN[cid]) .. Prep.ClassName(cid) .. "|r"
+                end
+                t = t .. "  [" .. table.concat(names, ", ") .. "]"
+            end
+            return t
+        end
+        local function GiverRow(qid, label)
+            local p = Prep.Giver(qid)
+            if not p then return end
+            local where = Codex.MapName and Codex.MapName(p.m) or ""
+            D:Add({ style = "link", indent = 28, text = string.format(label, ((p.name or ""):gsub("^[^:]*:%s*", ""))) .. (where ~= "" and ("  |cff9a9aa3(" .. where .. ")|r") or ""),
+                right = L.CODEX_DG_WAYPOINT, rightWidth = 110,
+                onClick = function()
+                    if not Prep.SetWaypoint(p) and Codex.Map and Codex.Map.Show then Codex.Map:Show({ p }, Comp.QuestTitle(qid)) end
+                end })
+        end
+        local function GroupRow(e)
+            if #group == 0 then return end
+            local who = Prep.QuestPeers(group, e.id)
+            local parts = {}
+            for _, st in ipairs({ "active", "ready", "done" }) do
+                for _, row in ipairs(who[st]) do
+                    parts[#parts + 1] = Prep.ClassColor(row.token) .. row.name .. "|r (" .. L["CODEX_DGQ_" .. st:upper()] .. ")"
+                end
+            end
+            local line = #parts > 0 and (L.CODEX_DG_GROUP_PREFIX .. " " .. table.concat(parts, ", ")) or nil
+            if e.state == "active" and #who.ready > 0 then
+                line = (line and (line .. "  ") or "") .. "|cff40ff40" .. L.CODEX_DG_SHARE .. "|r"
+            end
+            if line then D:Add({ style = "sub", indent = 28, text = line }) end
+        end
+        for _, st in ipairs(Prep.ORDER) do
+            local list = groups[st]
+            if #list > 0 then
+                D:Add({ style = "sub", text = "|cffffd100" .. L["CODEX_DGQ_" .. st:upper()] .. " (" .. #list .. ")|r" })
+                for i, e in ipairs(list) do
+                    if i > 40 then break end
+                    local lvl = Comp.QuestLevel(e.id)
+                    local right
+                    if st == "level" then right = string.format(L.CODEX_DG_FROM_LEVEL, e.detail)
+                    elseif st == "other" then right = L["CODEX_DG_WHY_" .. tostring(e.why):upper()]
+                    elseif lvl then right = string.format(L.CODEX_LEVEL, lvl) end
+                    local title = Comp.QuestTitle(e.id)
+                    if st == "other" or st == "done" then title = "|cff9d9d9d" .. title .. "|r" end
+                    D:Add({ style = "link", text = title .. Tags(e), right = right, rightWidth = 120,
+                        onClick = function() Go("quests", e.id) end, icon = ICON.quests })
+                    if st == "ready" then
+                        GiverRow(e.id, L.CODEX_DG_GIVER)
+                    elseif st == "pre" then
+                        local pre = {}
+                        for j, pq in ipairs(e.detail or {}) do
+                            if j > 3 then break end
+                            pre[#pre + 1] = Comp.QuestTitle(pq)
+                        end
+                        if #pre > 0 then D:Add({ style = "sub", indent = 28, text = L.CODEX_DG_NEEDS .. " " .. table.concat(pre, ", ") }) end
+                        if e.start then
+                            local sid = e.start
+                            local inLog = Codex.QuestStatus(sid) == "active"
+                            D:Add({ style = "link", indent = 28, text = string.format(inLog and L.CODEX_DG_CHAIN_ACTIVE or L.CODEX_DG_CHAIN_START, Comp.QuestTitle(sid)),
+                                onClick = function() Go("quests", sid) end })
+                            if not inLog then GiverRow(sid, L.CODEX_DG_GIVER) end
+                        end
+                    end
+                    if st ~= "other" then GroupRow(e) end
+                end
+            end
+        end
+        -- Gruppe: wer Freewood hat und wie viele Quests jeder hier noch offen hat
+        if #group > 0 then
+            D:Add({ style = "heading", text = string.format(L.CODEX_SEC_DG_GROUP, #group) })
+            for _, row in ipairs(group) do
+                local right
+                if row.has then
+                    local n = { ready = 0, active = 0, done = 0 }
+                    for _, s in pairs(row.state) do n[s] = n[s] + 1 end
+                    right = string.format(L.CODEX_DG_GROUP_COUNTS, n.active, n.ready, n.done)
+                else
+                    right = "|cff9d9d9d" .. L.CODEX_DG_GROUP_NONE .. "|r"
+                end
+                D:Add({ style = "line", text = Prep.ClassColor(row.token) .. row.name .. "|r", right = right, rightWidth = 260 })
+            end
+            D:Add({ style = "sub", text = L.CODEX_DG_GROUP_NOTE })
+        end
+    end
+
     -- Dungeon / Schlachtzug (0.62.0): Kopf, Bosse und Elite, uebrige Kreaturen, Quests, Objekte, bemerkenswerte Beute
     local function ShowDungeon(key)
         local Z = Codex.Zones
@@ -2861,25 +2978,18 @@ local function Build(content)
             D:Add({ style = "heading", text = string.format(L.CODEX_SEC_DG_UNITS, 0) })
             D:Add({ style = "sub", text = L.CODEX_DG_NO_UNITS })
         end
-        -- Quests (Handbuch + gelernt), mit Stufe, Geber und Erledigt-Haken
-        local quests = Z.DungeonQuests(d)
-        if #quests > 0 then
-            local Comp = Codex.Comp
-            local me = Comp and Comp.SelfKey and Comp.SelfKey()
-            D:Add({ style = "heading", text = string.format(L.CODEX_SEC_DG_QUESTS, #quests) })
-            for _, qid in ipairs(quests) do
-                local lvl = Comp and Comp.QuestLevel(qid)
-                local giver = Comp and Comp.QuestGiver(qid)
-                local fac = Comp and Comp.QuestFaction(qid)
-                local done = me and Comp.IsDone and Comp.IsDone(me, qid)
-                local title = (Comp and Comp.QuestTitle(qid) or ("Quest #" .. qid))
-                if fac then title = title .. "  |cff9a9aa3[" .. (fac == "A" and L.CODEX_DG_ALLY or L.CODEX_DG_HORDE) .. "]|r" end
-                local right = {}
-                if lvl then right[#right + 1] = string.format(L.CODEX_LEVEL, lvl) end
-                if giver then right[#right + 1] = giver end
-                if done then right[#right + 1] = "|cff40ff40" .. L.CODEX_DG_DONE .. "|r" end
-                D:Add({ style = "link", text = title, right = #right > 0 and table.concat(right, "  ") or nil,
-                    onClick = function() Go("quests", qid) end, icon = ICON.quests })
+        -- Quests mit Vorbereitung (0.63.0): eingeteilt fuer den aktuellen Charakter, mit Fraktion, Klasse, Geber und Gruppe
+        local Prep = Codex.DgPrep
+        if Prep then
+            ShowDungeonQuests(d, Prep)
+        else
+            local quests = Z.DungeonQuests(d)
+            if #quests > 0 then
+                D:Add({ style = "heading", text = string.format(L.CODEX_SEC_DG_QUESTS, #quests) })
+                for _, qid in ipairs(quests) do
+                    D:Add({ style = "link", text = Codex.Comp and Codex.Comp.QuestTitle(qid) or ("Quest #" .. qid),
+                        onClick = function() Go("quests", qid) end, icon = ICON.quests })
+                end
             end
         end
         -- Objekte (Truhen, Erze, Questgegenstaende)
@@ -3842,6 +3952,9 @@ local function Build(content)
         if f:IsVisible() then
             RefreshSoon()
         end
+    end, f)
+    FW:On("CODEX_DGPREP_CHANGED", function()
+        if f:IsVisible() and kind == "dungeons" and selected then ShowDetail() end
     end, f)
     FW:On("CODEX_ITEMS_LOADED", function()
         dataVersion = dataVersion + 1

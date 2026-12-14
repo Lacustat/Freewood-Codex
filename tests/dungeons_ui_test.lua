@@ -52,7 +52,7 @@ local rows, went = {}, nil
 local D = { y = 0, Add = function(self, o) rows[#rows + 1] = o; return o end }
 local items = {}
 local show = assert(load("local Codex, L, ICON, D, RangeText, UnitTitle, UnitIcon, ShowPortrait, Go, FormatChance, ItemRow = ...\n"
-    .. Cut("    local function ShowDungeon(key)", "    local function ShowLearn(lv)") .. "\nreturn ShowDungeon"))(
+    .. Cut("    local function ShowDungeonQuests(d, Prep)", "    local function ShowLearn(lv)") .. "\nreturn ShowDungeon"))(
     Codex, L, ICON, D, RangeText,
     function(e, id) return e and e.n or ("#" .. id) end,
     function() return "U" end,
@@ -76,4 +76,44 @@ assert(clicked >= 5 and went, "Verweise anklickbar")
 rows = {}
 show("XX")
 assert(#rows == 0, "unbekannter Schluessel zeigt nichts")
+-- mit Vorbereitung und Gruppe (Codex.DgPrep)
+local requested
+Codex.QuestStatus = function(id) return id == 18 and nil or nil end
+Codex.Map = { Show = function(_, pts, label) went = "map:" .. #pts end }
+Codex.DgPrep = {
+    ORDER = { "ready", "active", "pre", "level", "done", "other" },
+    CLASS_TOKEN = { [1] = "WARRIOR" },
+    ClassName = function() return "Krieger" end,
+    ClassColor = function() return "|cffffffff" end,
+    ForDungeon = function()
+        local g = { ready = { { id = 11, fac = "A", state = "ready" } }, active = { { id = 12, state = "active" } }, pre = { { id = 17, detail = { 18 }, start = 18, state = "pre" } },
+            level = { { id = 16, detail = 40, state = "level" } }, done = {}, other = { { id = 14, why = "class", classes = { 1 }, state = "other" } } }
+        g.all = { g.ready[1], g.active[1], g.pre[1], g.level[1], g.other[1] }
+        return g
+    end,
+    GroupState = function() return { { name = "Pinky Freewood", token = "PRIEST", has = true, state = { [11] = "done", [12] = "ready" } },
+        { name = "Ohne Addon", has = false, state = {} } } end,
+    Request = function(key) requested = key end,
+    Giver = function(qid) if qid == 11 or qid == 18 then return { m = 125, x = 0.5, y = 0.5, name = "Geber: Rhonin" } end end,
+    SetWaypoint = function() return true end,
+    QuestPeers = function(group, qid)
+        local res = { active = {}, ready = {}, done = {} }
+        for _, r in ipairs(group) do local s = r.state[qid] if s then table.insert(res[s], r) end end
+        return res
+    end,
+}
+rows, items = {}, {}
+show("DAL")
+texts = {}
+for _, r in ipairs(rows) do texts[#texts + 1] = tostring(r.text) .. " || " .. tostring(r.right) end
+all_ = table.concat(texts, "\n")
+assert(requested == "DAL", "Gruppe gefragt")
+for _, k in ipairs({ "CODEX_DGQ_READY", "CODEX_DGQ_ACTIVE", "CODEX_DGQ_PRE", "CODEX_DGQ_LEVEL", "CODEX_DGQ_OTHER",
+    "CODEX_DG_GIVERS_MAP", "CODEX_DG_GIVER", "CODEX_DG_NEEDS", "CODEX_DG_CHAIN_START", "CODEX_DG_FROM_LEVEL",
+    "CODEX_DG_WHY_CLASS", "CODEX_SEC_DG_GROUP", "CODEX_DG_GROUP_NONE", "CODEX_DG_SHARE", "CODEX_DG_ALLY", "Krieger" }) do
+    assert(all_:find(k, 1, true), "fehlt: " .. k)
+end
+clicked = 0
+for _, r in ipairs(rows) do if r.onClick then r.onClick(); clicked = clicked + 1 end end
+assert(clicked >= 8, "Verweise: " .. clicked)
 print("dungeons_ui_test OK")

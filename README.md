@@ -1,6 +1,6 @@
 # Freewood Codex
 
-**English · Deutsch** — Author: Lacustat · Version 0.62.0 · Interface 16001 (World of Warcraft: Forever)
+**English · Deutsch** — Author: Lacustat · Version 0.63.0 · Interface 16001 (World of Warcraft: Forever)
 
 ## Contents · Inhalt
 - [English](#english)
@@ -44,6 +44,7 @@ The Codex is the database of the Freewood family. It learns quests, creatures, o
 ### Database tab
 - Sections for quests, creatures, objects, items, zones, dungeons and the learning plan.
 - Dungeons (since 0.62.0): every dungeon and raid with level range, bosses and elites, other creatures, quests, objects and notable loot (rare and better, with drop chance). Filter dungeons / raids / with creature data.
+- Dungeon preparation (since 0.63.0): which instance quests you can take now, which need a prerequisite or level, quest givers with waypoint, faction and class tags. In a group, Freewood members see each other's quest state for the instance.
 - Search, filters (for example weapon + bow + epic), sorting and favourites.
 - Locations on the world map; open the Codex directly on an item with a modifier click in bags, chat or the auction house.
 - Extra tooltip lines: drops, vendors, quest use.
@@ -110,6 +111,7 @@ Der Codex ist die Datenbank der Freewood-Familie. Er lernt beim Spielen Quests, 
 ### Reiter Datenbank
 - Bereiche für Quests, Kreaturen, Objekte, Gegenstände, Zonen, Dungeons und den Lernplan.
 - Dungeons (ab 0.62.0): jeder Dungeon und Schlachtzug mit Stufenspanne, Bossen und Elite, weiteren Kreaturen, Quests, Objekten und bemerkenswerter Beute (selten und besser, mit Dropchance). Filter Dungeons / Schlachtzüge / mit Kreaturdaten.
+- Dungeon-Vorbereitung (ab 0.63.0): welche Instanz-Quests du jetzt annehmen kannst, welche eine Vorquest oder Stufe brauchen, Questgeber mit Wegpunkt, Kennzeichen für Fraktion und Klasse. In einer Gruppe sehen Freewood-Mitspieler gegenseitig ihren Queststand zur Instanz.
 - Suche, Filter (zum Beispiel Waffe + Bogen + episch), Sortierung und Favoriten.
 - Fundorte auf der Weltkarte; den Codex per Tastenkombination und Klick direkt auf einem Gegenstand öffnen (Taschen, Chat, Auktionshaus).
 - Zusätzliche Tooltip-Zeilen: Beute, Händler, Questverwendung.
